@@ -1,0 +1,99 @@
+@inject CurrentUser Current
+@inject Reemploy.Core.Data.AppDbContext Db
+@{
+    var me = await Current.GetAsync();
+    var path = Context.Request.Path.Value ?? "";
+    var unread = me is null ? 0 : await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(Db.Notifications, n => n.AccountId == me.Id && n.ReadAt == null);
+    var chatUnread = me is null ? 0 : await new ChatService(Db).UnreadTotalAsync(me.Id);
+    var p = await PolicySettings.LoadAsync(Db);
+    var isHr = me is not null && Workflow.IsHr(me);
+    var isAdmin = me?.Role == AccountRole.HrAdmin;
+}
+@functions {
+    string Act(string prefix, bool exact = false)
+    {
+        var path = (Context.Request.Path.Value ?? "").TrimEnd('/');
+        var hit = exact ? string.Equals(path, prefix, StringComparison.OrdinalIgnoreCase) : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        return hit ? "active" : "";
+    }
+}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | 再雇用制度管理</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<div class="admin">
+    <nav class="sidebar" aria-label="メインメニュー">
+        <a class="brand" href="@(isHr ? "/Hr" : "/Dept")">
+            <span class="brand-mark">再</span>
+            <span class="brand-text">再雇用制度管理<small>@p.CompanyName</small></span>
+        </a>
+        @if (isHr)
+        {
+            <div class="nav-group">人事部</div>
+            <div class="nav">
+                <a href="/Hr" class="@Act("/Hr", true)"><span class="ico">◎</span>ダッシュボード</a>
+                <a href="/Hr/Applications" class="@Act("/Hr/Application")"><span class="ico">≡</span>申請一覧・状況</a>
+                <a href="/Chat" class="@Act("/Chat")"><span class="ico">✉</span>チャット @if (chatUnread > 0) { <span class="count pill-count">@chatUnread</span> }</a>
+                <a href="/Hr/Employees" class="@Act("/Hr/Employees")"><span class="ico">👤</span>社員・定年予定者</a>
+                <a href="/Hr/Automation" class="@Act("/Hr/Automation")"><span class="ico">⟳</span>通知・催促・自動化</a>
+                <a href="/Hr/Reports" class="@Act("/Hr/Reports")"><span class="ico">▤</span>集計・報告</a>
+            </div>
+            @if (isAdmin)
+            {
+                <div class="nav-group">設定（人事管理者）</div>
+                <div class="nav">
+                    <a href="/Hr/Admin/Forms" class="@Act("/Hr/Admin/Form")@Act("/Hr/Admin/Field")"><span class="ico">☰</span>申請項目・汎用ページ</a>
+                    <a href="/Hr/Admin/Permissions" class="@Act("/Hr/Admin/Permissions")"><span class="ico">🔒</span>項目の表示権限</a>
+                    <a href="/Hr/Admin/Deadlines" class="@Act("/Hr/Admin/Deadlines")"><span class="ico">⏱</span>期限ルール・休日</a>
+                    <a href="/Hr/Admin/Templates" class="@Act("/Hr/Admin/Templates")"><span class="ico">✎</span>メール既定文</a>
+                    <a href="/Hr/Admin/Integration" class="@Act("/Hr/Admin/Integration")"><span class="ico">⇄</span>データ連携</a>
+                    <a href="/Hr/Admin/Settings" class="@Act("/Hr/Admin/Settings")"><span class="ico">⚙</span>規程・制度値</a>
+                    <a href="/Hr/Admin/Accounts" class="@Act("/Hr/Admin/Accounts")"><span class="ico">👥</span>アカウント・組織</a>
+                    <a href="/Hr/Admin/Audit" class="@Act("/Hr/Admin/Audit")"><span class="ico">🛡</span>変更履歴（監査）</a>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="nav-group">受入部署</div>
+            <div class="nav">
+                <a href="/Dept" class="@Act("/Dept", true)@Act("/Dept/Review")"><span class="ico">≡</span>審査・受入一覧</a>
+                <a href="/Dept/Posts" class="@Act("/Dept/Posts")"><span class="ico">＋</span>受入ポスト</a>
+                <a href="/Chat" class="@Act("/Chat")"><span class="ico">✉</span>チャット @if (chatUnread > 0) { <span class="count pill-count">@chatUnread</span> }</a>
+            </div>
+        }
+        <div class="nav-group">アカウント</div>
+        <div class="nav">
+            <a href="/Notifications" class="@Act("/Notifications")"><span class="ico">🔔</span>通知 @if (unread > 0) { <span class="count pill-count">@unread</span> }</a>
+            <a href="/Account/ChangePassword" class="@Act("/Account/ChangePassword")"><span class="ico">🔑</span>パスワード変更</a>
+        </div>
+    </nav>
+    <div class="main">
+        <header class="topbar">
+            <div class="btn-row">
+                <button type="button" class="btn btn-ghost btn-sm menu-toggle" data-menu-toggle aria-label="メニューを開く">☰</button>
+                <div class="crumbs">@ViewData["Crumbs"]</div>
+            </div>
+            <div class="who">
+                <a class="bell" href="/Notifications" aria-label="通知 @unread 件">🔔@if (unread > 0) { <span class="pill-count">@unread</span> }</a>
+                <span class="avatar" aria-hidden="true">@Ui.Initial(me?.DisplayName ?? "")</span>
+                <div class="small"><b>@me?.DisplayName</b><br /><span class="muted">@(me is null ? "" : Labels.Of(me.Role))@(me?.Department is null ? "" : "・" + me.Department.Name)</span></div>
+                <form method="post" action="/Account/Logout" asp-antiforgery="true" class="inline-form"><button class="btn btn-secondary btn-sm">ログアウト</button></form>
+            </div>
+        </header>
+        <main id="main" class="content">
+            <partial name="_Flash" />
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<script src="~/js/site.js" asp-append-version="true"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+@page "/Account/Activate"
+@model Reemploy.Web.Pages.Auth.ActivateModel
+@{ ViewData["Title"] = "初回パスワードの設定"; ViewData["Narrow"] = true; }
+<div class="card" style="max-width:520px;margin:20px auto">
+    <h1>初回パスワードの設定</h1>
+    @if (!Model.Valid)
+    {
+        <div class="alert alert-error">このリンクは無効か、有効期限（14 日）が切れています。人事部に再発行を依頼してください。</div>
+    }
+    else
+    {
+        <p>@Model.Name 様、再雇用制度の応募ページへようこそ。ログインに使うパスワードを設定してください。</p>
+        @if (Model.Error is not null) { <div class="alert alert-error" role="alert">@Model.Error</div> }
+        <form method="post">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <input type="hidden" name="Token" value="@Model.Token" />
+            <div class="field">
+                <label for="NewPassword">新しいパスワード <span class="req">必須</span></label>
+                <div class="help">12 文字以上で、英字と数字を両方含めてください。</div>
+                <input id="NewPassword" name="NewPassword" type="password" autocomplete="new-password" required minlength="12" />
+            </div>
+            <div class="field">
+                <label for="Confirm">確認のためもう一度 <span class="req">必須</span></label>
+                <input id="Confirm" name="Confirm" type="password" autocomplete="new-password" required />
+            </div>
+            <button class="btn btn-primary btn-lg">設定してはじめる</button>
+        </form>
+    }
+</div>

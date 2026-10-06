@@ -1,0 +1,142 @@
+@page
+@model Reemploy.Web.Pages.Apply.IndexModel
+@{
+    ViewData["Title"] = "再雇用 応募フォーム";
+}
+@if (Model.NotOpen is not null)
+{
+    <div class="card center" style="padding:48px">
+        <h1>応募の受付前です</h1>
+        <p class="muted">@Model.NotOpen</p>
+        <a class="btn btn-primary" href="/">制度のご案内へ</a>
+    </div>
+    return;
+}
+@{
+    var e = Model.Emp;
+    var steps = new List<string> { "基本情報の確認" };
+    steps.AddRange(Model.Sections);
+    steps.Add("入力内容の確認");
+    var firstSection = Model.Sections.FirstOrDefault();
+    var lastSection = Model.Sections.LastOrDefault();
+}
+<div class="page-head">
+    <div>
+        <h1 style="font-family:var(--mincho);letter-spacing:.06em">再雇用 応募フォーム</h1>
+        <p class="sub">入力内容は自動で下書き保存されます。途中でやめても、次回は続きから入力できます。</p>
+    </div>
+</div>
+@if (Model.Errors.Count > 0)
+{
+    <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary">
+        <div><b>入力内容に @Model.Errors.Count 件の不足があります。</b>
+            <ul>@foreach (var kv in Model.Errors) { <li>@kv.Value</li> }</ul>
+        </div>
+    </div>
+}
+<form method="post" data-autosave="?handler=Autosave" novalidate>
+    <input type="hidden" id="CurrentStep" name="CurrentStep" value="@Model.CurrentStep" />
+    <div class="wizard" data-wizard>
+        <aside class="wizard-nav" aria-label="入力の手順">
+            <ol>
+                @for (var i = 0; i < steps.Count; i++)
+                {
+                    <li class="@(i == Model.CurrentStep ? "on" : "")"><button type="button">@steps[i]</button></li>
+                }
+            </ol>
+            <div class="save-state" aria-live="polite"><span class="dot"></span><span class="txt">入力すると自動保存されます</span></div>
+        </aside>
+        <div class="wizard-panel">
+            <div class="progress" aria-hidden="true"><span style="width:0"></span></div>
+
+            <section class="step @(Model.CurrentStep == 0 ? "on" : "")" aria-labelledby="st0">
+                <h2 id="st0">基本情報の確認</h2>
+                <p class="step-lead">人事システムに登録されている情報です。誤りがある場合は、提出後にチャットで人事部へお知らせください。</p>
+                <dl class="kv">
+                    <dt>氏名</dt><dd>@e.Name（@e.Kana）</dd>
+                    <dt>社員番号</dt><dd>@e.EmployeeNo</dd>
+                    <dt>所属・役職</dt><dd>@e.Department?.Name　@e.JobTitle</dd>
+                    <dt>勤務地</dt><dd>@e.Location?.Name</dd>
+                    <dt>入社日</dt><dd>@Labels.Date(e.HireDate)（勤続年数は再雇用後も通算されます）</dd>
+                    <dt>定年退職日</dt><dd><b>@Labels.Date(e.RetirementDate)</b></dd>
+                    <dt>再雇用の開始予定日</dt><dd>@Labels.Date(Model.App.PlannedStartDate)</dd>
+                </dl>
+                <div class="wizard-foot"><span></span><button type="button" class="btn btn-primary btn-lg" data-next>次へ進む →</button></div>
+            </section>
+
+            @for (var s = 0; s < Model.Sections.Count; s++)
+            {
+                var sec = Model.Sections[s];
+                var stepNo = s + 1;
+                <section class="step @(Model.CurrentStep == stepNo ? "on" : "")" aria-labelledby="st@(stepNo)">
+                    <h2 id="st@(stepNo)">@sec</h2>
+                    <p class="step-lead">
+                        @(sec switch
+                        {
+                            "希望する働き方" => "再雇用後の勤務形態・勤務地・希望するポストを選んでください。",
+                            "経験・スキル" => "受入部署が業務内容を検討するための情報です。",
+                            "健康・生活" => "就業上の配慮や、年金・給付のご案内に使います。健康に関する情報は人事部の限られた担当者だけが閲覧します。",
+                            "確認・同意" => "個人情報の取扱いと書類の受け取り方法を確認してください。",
+                            _ => "",
+                        })
+                    </p>
+                    @if (sec == firstSection)
+                    {
+                        <div class="field" data-label="第 1 希望の受入ポスト">
+                            <fieldset style="border:0;padding:0;margin:0">
+                                <legend class="label">第 1 希望の受入ポスト <span class="opt">任意</span></legend>
+                                <div class="help">選ばない場合は、現在の所属部署での継続を希望したものとして審査します。</div>
+                                <div class="post-choice">
+                                    <label class="choice"><input type="radio" name="FirstPostId" value="" checked="@(Model.FirstPostId is null)" /><span class="pc-body"><b>現在の所属部署で継続</b><small>@e.Department?.Name</small></span></label>
+                                    @foreach (var p in Model.Posts)
+                                    {
+                                        <label class="choice"><input type="radio" name="FirstPostId" value="@p.Id" checked="@(Model.FirstPostId == p.Id)" /><span class="pc-body"><b>@p.Title</b><small>@p.Department?.Name ／ @p.Location?.Name ／ @Labels.Of(p.WorkStyle)・週@(p.DaysPerWeek)日 ／ @Labels.Of(p.WageType) @p.WageMin.ToString("#,0")〜@p.WageMax.ToString("#,0") 円</small></span></label>
+                                    }
+                                </div>
+                            </fieldset>
+                            @if (Model.Errors.TryGetValue("first_post", out var fpErr)) { <div class="error">@fpErr</div> }
+                        </div>
+                        <div class="field" data-label="第 2 希望の受入ポスト">
+                            <label for="SecondPostId">第 2 希望の受入ポスト <span class="opt">任意</span></label>
+                            <select id="SecondPostId" name="SecondPostId">
+                                <option value="">選択しない</option>
+                                @foreach (var p in Model.Posts) { <option value="@p.Id" selected="@(Model.SecondPostId == p.Id)">@p.Department?.Name ／ @p.Title</option> }
+                            </select>
+                        </div>
+                    }
+                    @foreach (var f in Model.Fields.Where(f => (string.IsNullOrEmpty(f.Section) ? "その他" : f.Section) == sec))
+                    {
+                        <partial name="_FieldInput" model="Model.Input(f)" />
+                    }
+                    @if (sec == lastSection)
+                    {
+                        <div class="field" data-label="契約書類の電子交付">
+                            <fieldset style="border:0;padding:0;margin:0">
+                                <legend class="label">契約書類の受け取り方法 <span class="opt">任意</span></legend>
+                                <div class="help">労働条件通知書は、本人が希望する場合に限り電子的に交付できます（印刷・保存できる形式でお渡しします）。希望しない場合は書面でお渡しします。</div>
+                                <label class="choice"><input type="checkbox" name="ElectronicDelivery" value="true" checked="@Model.ElectronicDelivery" /><span>このシステムでの電子交付を希望する</span></label>
+                            </fieldset>
+                        </div>
+                    }
+                    <div class="wizard-foot">
+                        <button type="button" class="btn btn-secondary" data-prev>← 戻る</button>
+                        <div class="btn-row">
+                            <button type="submit" class="btn btn-ghost" formaction="?handler=Save" formnovalidate>下書き保存して中断</button>
+                            <button type="button" class="btn btn-primary btn-lg" data-next>次へ進む →</button>
+                        </div>
+                    </div>
+                </section>
+            }
+
+            <section class="step @(Model.CurrentStep == steps.Count - 1 ? "on" : "")" data-review aria-labelledby="stlast">
+                <h2 id="stlast">入力内容の確認</h2>
+                <p class="step-lead">内容を確認して「この内容で応募する」を押してください。提出後の変更はチャットで人事部にご連絡ください。</p>
+                <div data-review-out></div>
+                <div class="wizard-foot">
+                    <button type="button" class="btn btn-secondary" data-prev>← 戻って修正する</button>
+                    <button type="submit" class="btn btn-accent btn-lg" formaction="?handler=Submit" data-confirm="この内容で応募を提出します。よろしいですか？">この内容で応募する</button>
+                </div>
+            </section>
+        </div>
+    </div>
+</form>

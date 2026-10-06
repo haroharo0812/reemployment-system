@@ -1,0 +1,77 @@
+@page
+@model Reemploy.Web.Pages.Hr.AutomationModel
+@{
+    ViewData["Title"] = "通知・催促・自動化";
+    ViewData["Crumbs"] = "人事 ／ 通知・催促・自動化";
+    var admin = Model.Me.Role == AccountRole.HrAdmin;
+}
+<div class="page-head">
+    <div><h1>通知・催促・自動化</h1><p class="sub">期限前の催促と期限超過のエスカレーションを、既定文のメールと画面通知で自動送信します（既定では 1 時間ごとに実行）。</p></div>
+    <form method="post" asp-page-handler="Run"><button class="btn btn-primary">今すぐ実行する</button></form>
+</div>
+@if (!string.IsNullOrEmpty(Model.RunLog)) { <div class="alert alert-info"><pre class="small" style="white-space:pre-wrap;margin:0;font-family:inherit">@Model.RunLog</pre></div> }
+<section class="card">
+    <div class="card-head"><h2>自動催促のルール</h2>@if (!admin) { <span class="small muted">変更は人事管理者が行います</span> }</div>
+    @foreach (var r in Model.Rules) { <form id="rule_@r.Id" method="post" asp-page-handler="Rule"><input type="hidden" name="id" value="@r.Id" /></form> }
+    <div class="table-wrap"><table class="grid">
+        <thead><tr><th>ルール</th><th>種類</th><th>工程</th><th>日数</th><th>再送間隔</th><th>既定文</th><th>送り先</th><th>有効</th><th>最終実行</th>@if (admin) { <th></th> }</tr></thead>
+        <tbody>
+        @foreach (var r in Model.Rules)
+        {
+            var fid = "rule_" + r.Id;
+            <tr>
+                <td><b>@r.Name</b></td>
+                <td class="small">@Labels.Of(r.Kind)</td>
+                <td class="small">@(r.Stage is { } s ? Labels.Of(s) : "すべて")</td>
+                <td>@if (admin) { <input form="@fid" name="days" type="number" min="0" max="60" value="@r.Days" style="width:70px" aria-label="日数" /> } else { @r.Days } <span class="small muted">@(r.Kind == AutomationKind.DeadlineReminder ? "日前" : "日超過")</span></td>
+                <td>@if (admin) { <input form="@fid" name="interval" type="number" min="1" max="30" value="@r.IntervalDays" style="width:70px" aria-label="再送間隔" /> } else { @r.IntervalDays } <span class="small muted">日</span></td>
+                <td>@if (admin) { <select form="@fid" name="template" aria-label="既定文">@foreach (var t in Model.Templates) { <option value="@t.Code" selected="@(t.Code == r.TemplateCode)">@t.Name</option> }</select> } else { @Model.Templates.FirstOrDefault(t => t.Code == r.TemplateCode)?.Name }</td>
+                <td>@if (admin) { <select form="@fid" name="recipient" aria-label="送り先">@foreach (var k in Enum.GetValues<RecipientKind>()) { <option value="@k" selected="@(k == r.Recipient)">@Labels.Of(k)</option> }</select> } else { @Labels.Of(r.Recipient) }</td>
+                <td>@if (admin) { <select form="@fid" name="enabled" aria-label="有効"><option value="true" selected="@r.IsEnabled">有効</option><option value="false" selected="@(!r.IsEnabled)">停止</option></select> } else { @(r.IsEnabled ? "有効" : "停止") }</td>
+                <td class="small nowrap">@Labels.DateTimeText(r.LastRunAt)</td>
+                @if (admin) { <td><button form="@fid" class="btn btn-secondary btn-sm">保存</button></td> }
+            </tr>
+        }
+        </tbody>
+    </table></div>
+    <p class="small muted" style="margin-top:8px">催促は「いま進行中の工程」の期限だけを対象とし、同じ期限への再送は再送間隔をあけます。状態が変わったときの通知（受付・審査依頼・覚書送付・書類発行など）はワークフローから自動で送られます。</p>
+</section>
+<section class="card">
+    <div class="card-head">
+        <h2>メール送信履歴</h2>
+        <div class="btn-row">
+            <a class="chip @(Model.Mail is null ? "on" : "")" href="?">すべて</a>
+            <a class="chip @(Model.Mail == "Queued" ? "on" : "")" href="?mail=Queued">送信待ち</a>
+            <a class="chip @(Model.Mail == "Sent" ? "on" : "")" href="?mail=Sent">送信済</a>
+            <a class="chip @(Model.Mail == "Failed" ? "on" : "")" href="?mail=Failed">失敗</a>
+            <form method="post" asp-page-handler="Retry" class="inline-form"><button class="btn btn-secondary btn-sm">失敗分を再送</button></form>
+        </div>
+    </div>
+    <div class="table-wrap"><table class="grid">
+        <thead><tr><th>日時</th><th>宛先</th><th>件名</th><th>既定文</th><th>契機</th><th>状態</th></tr></thead>
+        <tbody>
+        @foreach (var m in Model.Mails)
+        {
+            <tr>
+                <td class="nowrap small">@m.CreatedAt.ToString("MM/dd HH:mm")</td>
+                <td class="small">@m.To</td>
+                <td><details><summary style="cursor:pointer">@m.Subject</summary><pre class="small" style="white-space:pre-wrap;font-family:inherit">@m.Body</pre></details></td>
+                <td class="small mono">@m.TemplateCode</td>
+                <td class="small">@m.Trigger</td>
+                <td>@Ui.Badge(Labels.Of(m.Status), m.Status == MailStatus.Sent ? "green" : m.Status == MailStatus.Failed ? "red" : "amber")@if (!string.IsNullOrEmpty(m.Error)) { <div class="small" style="color:var(--red)">@m.Error</div> }</td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+</section>
+<section class="card">
+    <h2>Webhook の配信状況（データ連携）</h2>
+    @if (Model.Deliveries.Count == 0) { <div class="empty">配信はまだありません。宛先は「データ連携」で登録します。</div> }
+    else
+    {
+        <div class="table-wrap"><table class="grid">
+            <thead><tr><th>日時</th><th>宛先</th><th>イベント</th><th>試行</th><th>応答</th><th>状態</th></tr></thead>
+            <tbody>@foreach (var d in Model.Deliveries) { <tr><td class="small nowrap">@d.CreatedAt.ToString("MM/dd HH:mm")</td><td class="small">@d.Endpoint?.Name</td><td class="mono">@d.Event</td><td>@d.Attempts</td><td class="small">@d.ResponseCode @d.Error</td><td>@Ui.Badge(Labels.Of(d.Status), d.Status == MailStatus.Sent ? "green" : d.Status == MailStatus.Failed ? "red" : "amber")</td></tr> }</tbody>
+        </table></div>
+    }
+</section>

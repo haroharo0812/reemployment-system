@@ -1,0 +1,76 @@
+@page
+@model Reemploy.Web.Pages.Hr.Admin.IntegrationModel
+@{
+    ViewData["Title"] = "データ連携";
+    ViewData["Crumbs"] = "設定 ／ データ連携";
+    var baseUrl = $"{Request.Scheme}://{Request.Host}";
+}
+<div class="page-head">
+    <div><h1>データ連携</h1><p class="sub">人事・給与システムや電子契約サービスとつなぐための API キー、Webhook、CSV 出力です。</p></div>
+</div>
+@if (!string.IsNullOrEmpty(Model.NewKey))
+{
+    <div class="alert alert-warn"><div><b>発行した API キー（この画面を離れると二度と表示されません）</b><pre class="code" style="margin:8px 0 0">@Model.NewKey</pre></div></div>
+}
+<div class="split">
+    <div>
+        <section class="card">
+            <h2>REST API</h2>
+            <p class="small muted">ヘッダー <span class="mono">X-Api-Key</span> にキーを付けて呼び出します。要配慮個人情報・チャット本文は返しません。1 分あたり 120 回まで。</p>
+            <pre class="code">GET  @baseUrl/api/v1/applications?status=Contracted&amp;updatedSince=2026-10-01
+GET  @baseUrl/api/v1/applications/RE-2026-00001
+GET  @baseUrl/api/v1/contracts?startFrom=2026-11-01
+POST @baseUrl/api/v1/employees   （JSON 配列で社員マスタを更新）</pre>
+            <div class="table-wrap"><table class="grid">
+                <thead><tr><th>名前</th><th>接頭辞</th><th>発行日</th><th>最終利用</th><th>状態</th><th></th></tr></thead>
+                <tbody>@foreach (var k in Model.Keys) { <tr><td>@k.Name</td><td class="mono">@k.Prefix…</td><td class="small">@Labels.DateTimeText(k.CreatedAt)</td><td class="small">@Labels.DateTimeText(k.LastUsedAt)</td><td>@(k.IsActive ? Ui.Badge("有効", "green") : Ui.Badge("無効", "gray"))</td><td>@if (k.IsActive) { <form method="post" asp-page-handler="Revoke"><input type="hidden" name="id" value="@k.Id" /><button class="btn btn-danger btn-sm" data-confirm="このキーを無効にします。">無効化</button></form> }</td></tr> }</tbody>
+            </table></div>
+            <form method="post" asp-page-handler="Key" class="btn-row" style="margin-top:12px">
+                <input name="name" placeholder="用途（例: 給与システム連携）" aria-label="用途" style="flex:1" required />
+                <button class="btn btn-primary btn-sm">API キーを発行</button>
+            </form>
+        </section>
+        <section class="card">
+            <h2>Webhook（状態変化をリアルタイムに通知）</h2>
+            <p class="small muted">イベント: application.submitted / application.withdrawn / application.rejected / conditions.agreed / contract.concluded / renegotiation.opened（* で全件、application.* のような前方一致も可）。本文の HMAC-SHA256 署名を <span class="mono">X-Reemploy-Signature</span> ヘッダーに付けます。失敗時は 5 回まで再送します。</p>
+            @foreach (var e in Model.Endpoints)
+            {
+                <form method="post" asp-page-handler="Webhook" class="card flat" style="padding:12px">
+                    <input type="hidden" name="id" value="@e.Id" />
+                    <div class="form-grid">
+                        <div class="field"><label>名前</label><input name="name" value="@e.Name" /></div>
+                        <div class="field"><label>URL</label><input name="url" value="@e.Url" /></div>
+                        <div class="field"><label>イベント</label><input name="events" value="@e.Events" /></div>
+                        <div class="field"><label>署名用シークレット</label><input value="@e.Secret" readonly /></div>
+                    </div>
+                    <div class="btn-row"><label class="choice"><input type="checkbox" name="enabled" value="true" checked="@e.IsEnabled" /> 有効</label><button class="btn btn-secondary btn-sm">保存</button></div>
+                </form>
+            }
+            <details class="box"><summary>＋ 宛先を追加</summary>
+                <form method="post" asp-page-handler="Webhook">
+                    <div class="form-grid">
+                        <div class="field"><label for="wn">名前</label><input id="wn" name="name" /></div>
+                        <div class="field"><label for="wu">URL</label><input id="wu" name="url" placeholder="https://" required /></div>
+                        <div class="field span-2"><label for="we">イベント</label><input id="we" name="events" value="*" /></div>
+                    </div>
+                    <input type="hidden" name="enabled" value="true" />
+                    <button class="btn btn-primary btn-sm">追加</button>
+                </form>
+            </details>
+        </section>
+    </div>
+    <div>
+        <section class="card">
+            <h2>CSV 出力</h2>
+            <form method="post" asp-page-handler="Contracts">
+                <div class="field"><label for="from">締結済み契約データ（給与・社会保険手続用）: 開始日がこの日以降</label><input id="from" name="from" type="date" /></div>
+                <div class="btn-row"><button class="btn btn-secondary btn-sm" name="sjis" value="false">UTF-8</button><button class="btn btn-secondary btn-sm" name="sjis" value="true">Shift_JIS（Excel 用）</button></div>
+            </form>
+            <p class="small muted" style="margin-top:10px">申請一覧の CSV は「申請一覧・状況」から出力できます（項目ごとの出力可否はアカウント別設定に従います）。社員マスタの取込は「社員・定年予定者」から行います。</p>
+        </section>
+        <section class="card">
+            <h2>連携の実行記録</h2>
+            @foreach (var r in Model.Runs) { <div class="small" style="border-bottom:1px solid var(--line-2);padding:6px 0">@Labels.DateTimeText(r.At)　<b>@r.Kind</b>　@r.Rows 件 @(r.Errors > 0 ? $"（注意 {r.Errors}）" : "")<div class="muted" style="white-space:pre-wrap">@(r.Summary.Length > 200 ? r.Summary[..200] + "…" : r.Summary)</div></div> }
+        </section>
+    </div>
+</div>

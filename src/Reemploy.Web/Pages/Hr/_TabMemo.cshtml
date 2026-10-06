@@ -1,0 +1,79 @@
+@model Reemploy.Web.Pages.Hr.ApplicationModel
+@{
+    var a = Model.App;
+    var m = Model.Memos.FirstOrDefault();
+}
+@if (m is null)
+{
+    <div class="card empty">覚書はまだありません。人事確認を完了すると、勤務条件から覚書の案が自動で作成されます。</div>
+    return;
+}
+<div class="split">
+    <div>
+        <section class="card">
+            <div class="card-head">
+                <h2>覚書 第 @m.Revision 版</h2>
+                <div class="btn-row">@Ui.Badge(Labels.Of(m.Status), m.Status switch { MemoStatus.Agreed => "green", MemoStatus.Disputed => "red", MemoStatus.Sent => "amber", _ => "gray" })
+                    @if (m.Status == MemoStatus.Draft && a.Status == AppStatus.MemoPreparing)
+                    {
+                        <form method="post" asp-page-handler="SendMemo" asp-route-id="@a.Id"><button class="btn btn-accent" data-confirm="この内容で覚書を本人へ送付します。送付後は文面を変更できません。">本人へ送付する</button></form>
+                    }
+                </div>
+            </div>
+            <p class="small muted">作成 @Labels.DateTimeText(m.CreatedAt)　送付 @Labels.DateTimeText(m.SentAt)　回答 @Labels.DateTimeText(m.RespondedAt) @if (!string.IsNullOrEmpty(m.RespondIp)) { <span>（IP @m.RespondIp）</span> }</p>
+            @if (!string.IsNullOrEmpty(m.ContentHash)) { <p class="small muted">内容の指紋: <span class="mono">@m.ContentHash[..16]…</span></p> }
+            <p style="font-family:var(--mincho)">@m.Preface</p>
+            @foreach (var c in m.Clauses.OrderBy(c => c.Order))
+            {
+                <div class="memo-clause @(c.Confirmed == false ? "disputed" : "")">
+                    @if (m.Status == MemoStatus.Draft)
+                    {
+                        <form method="post" asp-page-handler="Clause" asp-route-id="@a.Id">
+                            <input type="hidden" name="clauseId" value="@c.Id" />
+                            <div class="btn-row"><b>第 @c.Order 条</b><input name="heading" value="@c.Heading" style="max-width:280px" aria-label="見出し" /></div>
+                            <textarea name="text" style="margin-top:8px" aria-label="本文">@c.Text</textarea>
+                            <button class="btn btn-secondary btn-sm" style="margin-top:6px">この条項を保存</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <h3>第 @c.Order 条　@c.Heading</h3>
+                        <div class="text">@c.Text</div>
+                        @if (c.Confirmed is not null) { <div>@(c.Confirmed == true ? Ui.Badge("相違なし", "green") : Ui.Badge("相違あり", "red")) @if (!string.IsNullOrEmpty(c.ApplicantComment)) { <b class="small">本人:「@c.ApplicantComment」</b> }</div> }
+                    }
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(m.DisputeComment)) { <div class="alert alert-info">本人の補足: @m.DisputeComment</div> }
+        </section>
+    </div>
+    <div>
+        @if (a.Status is AppStatus.MemoDisputed or AppStatus.MemoConfirming)
+        {
+            <section class="card">
+                <h2>@(a.Status == AppStatus.MemoDisputed ? "相違の申出に対応する" : "送付済みの覚書を見直す")</h2>
+                <p class="small muted">チャットで本人と認識をすり合わせたうえで、どちらかを選んでください。どちらの場合も、これまでの版と回答は記録として残ります。</p>
+                <form method="post" asp-page-handler="Revise" asp-route-id="@a.Id">
+                    <div class="field"><label for="reason">対応内容・理由</label><textarea id="reason" name="reason" required></textarea></div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" name="changeConditions" value="true" data-confirm="勤務条件の新しい版を作成し、人事確認（法令・規程チェック）からやり直します。">勤務条件を見直す</button>
+                        <button class="btn btn-secondary" name="changeConditions" value="false" data-confirm="条件はそのままで、覚書の文言だけを修正した新しい版を作成します。">文言だけを修正する</button>
+                    </div>
+                </form>
+            </section>
+        }
+        @if (Model.Memos.Count > 1)
+        {
+            <section class="card">
+                <h2>過去の版</h2>
+                @foreach (var h in Model.Memos.Skip(1))
+                {
+                    <details class="box"><summary>第 @h.Revision 版（@Labels.Of(h.Status)）</summary>
+                        <div class="small muted">送付 @Labels.DateTimeText(h.SentAt) ／ 回答 @Labels.DateTimeText(h.RespondedAt)</div>
+                        <ul class="small">@foreach (var c in h.Clauses.OrderBy(c => c.Order)) { <li>@c.Heading: @(c.Confirmed switch { true => "相違なし", false => "相違あり「" + c.ApplicantComment + "」", _ => "未回答" })</li> }</ul>
+                        @if (!string.IsNullOrEmpty(h.DisputeComment)) { <div class="small">補足: @h.DisputeComment</div> }
+                    </details>
+                }
+            </section>
+        }
+    </div>
+</div>

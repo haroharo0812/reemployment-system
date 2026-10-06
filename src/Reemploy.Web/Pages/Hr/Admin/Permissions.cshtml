@@ -1,0 +1,56 @@
+@page
+@model Reemploy.Web.Pages.Hr.Admin.PermissionsModel
+@{
+    ViewData["Title"] = "項目の表示権限";
+    ViewData["Crumbs"] = "設定 ／ 項目の表示権限";
+}
+<div class="page-head">
+    <div><h1>項目の表示権限（アカウント × 項目）</h1><p class="sub">セルを変えて「保存」を押します。役割の既定と同じ値にすると個別設定は削除され、既定の変更に追従します。</p></div>
+</div>
+<div class="chips">
+    @foreach (var r in new[] { AccountRole.Hr, AccountRole.Dept })
+    {
+        <a class="chip @(Model.Role == r ? "on" : "")" href="?role=@r&pageFilter=@Model.PageFilter">@(r == AccountRole.Hr ? "人事のアカウント" : "受入部署のアカウント")</a>
+    }
+    <span style="width:16px"></span>
+    <a class="chip @(Model.PageFilter is null ? "on" : "")" href="?role=@Model.Role">申請ページ</a>
+    @foreach (var p in Model.Pages) { <a class="chip @(Model.PageFilter == p.Id ? "on" : "")" href="?role=@Model.Role&pageFilter=@p.Id">汎用: @p.Title</a> }
+</div>
+<div class="legend" style="margin-bottom:10px">
+    <span><i style="background:#f3f4f6"></i>非表示</span><span><i style="background:var(--amber-soft)"></i>伏字</span><span><i style="background:var(--blue-soft)"></i>閲覧</span><span><i style="background:var(--green-soft)"></i>編集</span><span>★ = 個別設定あり</span>
+</div>
+<form method="post">
+    <input type="hidden" name="Role" value="@Model.Role" /><input type="hidden" name="PageFilter" value="@Model.PageFilter" />
+    <div class="table-wrap">
+        <table class="grid matrix">
+            <thead>
+                <tr><th style="min-width:200px">項目</th>@foreach (var a in Model.Accounts) { <th title="@a.DisplayName" style="min-width:110px;white-space:normal">@a.DisplayName<div class="small muted" style="font-weight:400">@(a.Department?.Name ?? Labels.Of(a.Role))</div></th> }</tr>
+            </thead>
+            <tbody>
+            @if (Model.PageFilter is { } pid)
+            {
+                <tr><td><b>（ページ自体の表示）</b></td>
+                    @foreach (var a in Model.Accounts)
+                    {
+                        var hidden = Model.PageSettings.TryGetValue((pid, a.Id), out var ps) && !ps.Visible;
+                        <td><select name="p_@(pid)_@a.Id" aria-label="@a.DisplayName のページ表示"><option value="true" selected="@(!hidden)">表示</option><option value="false" selected="@hidden">非表示</option></select></td>
+                    }
+                </tr>
+            }
+            @foreach (var f in Model.Fields)
+            {
+                <tr>
+                    <td><a href="/Hr/Admin/FieldEdit?id=@f.Id">@f.Label</a> @if (f.IsSensitive) { @Ui.Badge("要配慮", "orange", true) }</td>
+                    @foreach (var a in Model.Accounts)
+                    {
+                        var has = Model.Settings.TryGetValue((f.Id, a.Id), out var s);
+                        var val = has ? s!.Access : FieldPolicy.RoleDefault(f, a.Role);
+                        <td><select name="m_@(f.Id)_@a.Id" aria-label="@a.DisplayName の @f.Label">@foreach (var x in Enum.GetValues<FieldAccess>()) { <option value="@x" selected="@(val == x)">@Labels.Of(x)@(has && val == x ? " ★" : "")</option> }</select></td>
+                    }
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="btn-row end" style="margin-top:12px"><button class="btn btn-primary btn-lg">保存</button></div>
+</form>

@@ -1,0 +1,92 @@
+@model FieldInputModel
+@{
+    var f = Model.Field;
+    var name = FormBinding.Name(f);
+    var id = "fld_" + f.Key;
+    var err = Model.Error;
+    var (selected, otherText) = FormBinding.Split(f, Model.Value);
+    var helpId = id + "-help";
+    var errId = id + "-err";
+    var described = string.Join(" ", new[] { string.IsNullOrEmpty(f.HelpText) ? null : helpId, err is null ? null : errId }.Where(x => x is not null));
+    var kind = f.Type == FieldType.Consent ? "consent" : f.Type.ToString().ToLowerInvariant();
+}
+@if (!Model.Access.Visible)
+{
+    return;
+}
+<div class="field" data-label="@f.Label" data-required="@(f.Required ? "true" : "false")" data-kind="@kind">
+    @if (!Model.Access.CanEdit)
+    {
+        <div class="label">@f.Label</div>
+        <div>@(Model.Access.CanRead ? FormValidator.Display(f, Model.Value) : FieldPolicy.MaskedText(Model.Value ?? ""))</div>
+    }
+    else
+    {
+        <input type="hidden" name="@(name)__present" value="1" />
+        @switch (f.Type)
+        {
+            case FieldType.Radio:
+            case FieldType.MultiSelect:
+            case FieldType.Checkbox:
+            case FieldType.Consent:
+                <fieldset style="border:0;padding:0;margin:0" @(described.Length > 0 ? Html.Raw($"aria-describedby=\"{described}\"") : null)>
+                    <legend class="label">@f.Label @if (f.Required) { <span class="req">必須</span> } else { <span class="opt">任意</span> }</legend>
+                    @if (!string.IsNullOrEmpty(f.HelpText)) { <div class="help" id="@helpId">@f.HelpText</div> }
+                    @if (f.Type is FieldType.Checkbox or FieldType.Consent)
+                    {
+                        <label class="choice"><input type="checkbox" name="@name" value="true" checked="@(Model.Value == "true")" /> <span>@(f.Type == FieldType.Consent ? "同意する" : "はい")</span></label>
+                    }
+                    else
+                    {
+                        <div class="choice-grid">
+                            @foreach (var o in FormBinding.Options(f))
+                            {
+                                <label class="choice"><input type="@(f.Type == FieldType.Radio ? "radio" : "checkbox")" name="@name" value="@o" checked="@selected.Contains(o)" /> <span>@o</span></label>
+                            }
+                        </div>
+                        @if (f.AllowOtherText)
+                        {
+                            <div class="other-input" data-other-for="@name" hidden="@(!selected.Contains(FormBinding.Other))">
+                                <label for="@(id)_other" class="sr-only">@f.Label（その他の内容）</label>
+                                <input id="@(id)_other" name="@FormBinding.OtherName(f)" value="@otherText" placeholder="その他の内容を入力" maxlength="200" />
+                            </div>
+                        }
+                    }
+                </fieldset>
+                break;
+            default:
+                <label for="@id">@f.Label @if (f.Required) { <span class="req">必須</span> } else { <span class="opt">任意</span> }</label>
+                @if (!string.IsNullOrEmpty(f.HelpText)) { <div class="help" id="@helpId">@f.HelpText</div> }
+                @switch (f.Type)
+                {
+                    case FieldType.TextArea:
+                        <textarea id="@id" name="@name" required="@f.Required" data-max="@f.MaxLength" data-min="@f.MinLength" placeholder="@f.Placeholder" aria-invalid="@(err is null ? "false" : "true")" aria-describedby="@described">@Model.Value</textarea>
+                        break;
+                    case FieldType.Select:
+                        <select id="@id" name="@name" required="@f.Required" aria-invalid="@(err is null ? "false" : "true")" aria-describedby="@described">
+                            <option value="">選択してください</option>
+                            @foreach (var o in FormBinding.Options(f))
+                            {
+                                <option value="@o" selected="@selected.Contains(o)">@o</option>
+                            }
+                        </select>
+                        @if (f.AllowOtherText)
+                        {
+                            <div class="other-input" data-other-for="@name" hidden="@(!selected.Contains(FormBinding.Other))">
+                                <label for="@(id)_other" class="sr-only">@f.Label（その他の内容）</label>
+                                <input id="@(id)_other" name="@FormBinding.OtherName(f)" value="@otherText" placeholder="その他の内容を入力" maxlength="200" />
+                            </div>
+                        }
+                        break;
+                    default:
+                        var type = f.Type switch { FieldType.Date => "date", FieldType.Number => "number", FieldType.Email => "email", FieldType.Tel => "tel", _ => "text" };
+                        <input id="@id" name="@name" type="@type" value="@Model.Value" required="@f.Required" data-max="@f.MaxLength" data-min="@f.MinLength"
+                               min="@f.MinValue" max="@f.MaxValue" placeholder="@f.Placeholder" autocomplete="@(f.Type == FieldType.Tel ? "tel" : f.Type == FieldType.Email ? "email" : "off")"
+                               aria-invalid="@(err is null ? "false" : "true")" aria-describedby="@described" />
+                        break;
+                }
+                break;
+        }
+        @if (err is not null) { <div class="error" id="@errId">@err</div> }
+    }
+</div>

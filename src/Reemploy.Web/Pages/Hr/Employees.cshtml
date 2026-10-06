@@ -1,0 +1,77 @@
+@page
+@model Reemploy.Web.Pages.Hr.EmployeesModel
+@{
+    ViewData["Title"] = "社員・定年予定者";
+    ViewData["Crumbs"] = "人事 ／ 社員・定年予定者";
+    var today = DateOnly.FromDateTime(DateTime.Now);
+}
+<div class="page-head">
+    <div><h1>社員・定年到達予定者</h1><p class="sub">人事システムの社員マスタを取り込み、定年が近い社員に応募用アカウント（招待リンク）を発行します。</p></div>
+</div>
+@if (!string.IsNullOrEmpty(Model.InviteLinks))
+{
+    <div class="alert alert-info"><div><b>発行した招待リンク</b>（案内メールにも記載しています。画面を離れると再表示できません）<pre class="small" style="white-space:pre-wrap;margin:6px 0 0">@Model.InviteLinks</pre></div></div>
+}
+<div class="split">
+    <div>
+        <form method="get" class="filters" role="search">
+            <div class="f"><label for="Q">氏名・社員番号</label><input id="Q" name="Q" value="@Model.Q" type="search" /></div>
+            <div class="f"><label for="Filter">表示</label>
+                <select id="Filter" name="Filter">
+                    <option value="upcoming" selected="@(Model.Filter == "upcoming")">12 か月以内に定年</option>
+                    <option value="unapplied" selected="@(Model.Filter == "unapplied")">うち未応募</option>
+                    <option value="all" selected="@(Model.Filter == "all")">すべての社員</option>
+                </select></div>
+            <button class="btn btn-primary btn-sm">表示</button>
+        </form>
+        <div class="table-wrap">
+            <table class="grid">
+                <thead><tr><th>社員番号</th><th>氏名</th><th>所属・勤務地</th><th>定年退職日</th><th>応募用アカウント</th><th>応募状況</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    var days = r.Emp.RetirementDate.DayNumber - today.DayNumber;
+                    <tr>
+                        <td class="mono">@r.Emp.EmployeeNo</td>
+                        <td class="nowrap"><b>@r.Emp.Name</b><div class="small muted">@r.Emp.Kana</div></td>
+                        <td class="small">@r.Emp.Department?.Name<br />@r.Emp.Location?.Name</td>
+                        <td class="nowrap">@r.Emp.RetirementDate.ToString("yyyy/MM/dd")<div class="small muted">@(days >= 0 ? $"あと {days} 日" : "定年済")</div></td>
+                        <td>@(r.Account is null ? Ui.Badge("未発行", "gray") : r.Account.InviteTokenHash is not null ? Ui.Badge("招待中", "amber") : Ui.Badge("利用可", "green"))
+                            @if (r.Account?.LastLoginAt is { } ll) { <div class="small muted">最終 @ll.ToString("M/d HH:mm")</div> }</td>
+                        <td>@if (r.App is null) { @Ui.Badge("未応募", "gray") } else if (r.App.Status == AppStatus.Draft) { @Ui.Badge("入力中", "blue") } else { <a href="/Hr/Application/@r.App.Id">@Ui.Status(r.App.Status)</a> }</td>
+                        <td class="right">@if (r.App is null || r.App.Status == AppStatus.Draft) { <form method="post" asp-page-handler="Invite" class="inline-form"><input type="hidden" name="employeeId" value="@r.Emp.Id" /><input type="hidden" name="Filter" value="@Model.Filter" /><button class="btn btn-secondary btn-sm">@(r.Account is null ? "招待を発行" : "招待を再発行")</button></form> }</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div>
+        <section class="card">
+            <h2>社員マスタの取込（CSV）</h2>
+            <p class="small muted">人事システムから出力した CSV（UTF-8 または Shift_JIS）を取り込みます。社員番号が同じ行は更新します。定年退職日は「規程・制度値」の設定に従って自動計算します。</p>
+            <form method="post" asp-page-handler="Import" enctype="multipart/form-data">
+                <div class="field"><label for="file">CSV ファイル</label><input id="file" type="file" name="file" accept=".csv" required /></div>
+                <div class="field"><label for="inviteDays">応募用アカウントを作る対象（定年まで）</label><select id="inviteDays" name="inviteDays"><option value="180">180 日以内</option><option value="365">1 年以内</option><option value="0">作成しない</option></select></div>
+                <button class="btn btn-primary">取り込む</button>
+                <a class="btn btn-ghost btn-sm" href="?handler=Template">ひな形 CSV</a>
+            </form>
+            <p class="small muted" style="margin-top:10px">列: @string.Join("・", IntegrationService.EmployeeColumns)。API（POST /api/v1/employees）でも同じ取込ができます。</p>
+            @if (Model.Runs.Count > 0)
+            {
+                <details class="box"><summary>最近の取込</summary>
+                    @foreach (var r in Model.Runs) { <div class="small" style="white-space:pre-wrap;border-bottom:1px solid var(--line-2);padding:6px 0">@Labels.DateTimeText(r.At)　@r.Rows 行・注意 @r.Errors 件<br />@r.Summary</div> }
+                </details>
+            }
+        </section>
+        <section class="card">
+            <h2>未応募者への一括案内</h2>
+            <p class="small muted">定年が近く、まだ応募していない社員に既定文「未応募者への応募案内」を送ります。</p>
+            <form method="post" asp-page-handler="Announce" class="btn-row">
+                <label for="days" class="sr-only">対象</label>
+                <select id="days" name="days" style="width:auto"><option value="90">定年まで 90 日以内</option><option value="180" selected>180 日以内</option></select>
+                <button class="btn btn-secondary" data-confirm="未応募の対象者全員に案内メールを送ります。">案内を送る</button>
+            </form>
+        </section>
+    </div>
+</div>

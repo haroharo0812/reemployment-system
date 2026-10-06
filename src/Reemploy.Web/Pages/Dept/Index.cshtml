@@ -1,0 +1,50 @@
+@page
+@model Reemploy.Web.Pages.Dept.IndexModel
+@{
+    ViewData["Title"] = "審査・受入一覧";
+    ViewData["Crumbs"] = "受入部署 ／ 審査・受入一覧";
+    var today = DateOnly.FromDateTime(DateTime.Now);
+}
+<div class="page-head">
+    <div>
+        <h1>審査・受入一覧</h1>
+        <p class="sub">@Model.Me.Department?.Name に割り当てられた再雇用応募です。@(Model.Me.IsDeptApprover ? "あなたは承認者（部署長）です。" : "")</p>
+    </div>
+</div>
+<div class="kpis">
+    <a class="kpi @(Model.Counts["todo"] > 0 ? "alert-amber" : "")" href="?tab=todo"><div class="k-label">対応が必要</div><div class="k-value">@Model.Counts["todo"]</div><div class="k-note">審査・承認待ち</div></a>
+    <a class="kpi" href="?tab=progress"><div class="k-label">人事手続中</div><div class="k-value">@Model.Counts["progress"]</div><div class="k-note">人事確認〜書類発行</div></a>
+    <a class="kpi" href="?tab=done"><div class="k-label">完了</div><div class="k-value">@Model.Counts["done"]</div><div class="k-note">締結・見送り・取下げ</div></a>
+</div>
+<nav class="tabs" aria-label="表示の切り替え">
+    <a href="?tab=todo" class="@(Model.Tab == "todo" ? "on" : "")">対応が必要（@Model.Counts["todo"]）</a>
+    <a href="?tab=progress" class="@(Model.Tab == "progress" ? "on" : "")">人事手続中（@Model.Counts["progress"]）</a>
+    <a href="?tab=done" class="@(Model.Tab == "done" ? "on" : "")">完了（@Model.Counts["done"]）</a>
+</nav>
+@if (Model.Rows.Count == 0)
+{
+    <div class="card empty"><span class="empty-icon">✓</span>該当する応募はありません。</div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>申請番号</th><th>氏名</th><th>現所属</th><th>希望ポスト</th><th>定年退職日</th><th>状態</th><th>審査</th><th>審査期限</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr data-href="/Dept/Review/@r.App.Id" class="@(r.MyTurn ? Ui.DueClass(r.Due?.DueDate, today) : "")">
+                    <td class="nowrap"><a href="/Dept/Review/@r.App.Id">@r.App.ApplicationNo</a></td>
+                    <td class="nowrap"><b>@r.App.Employee!.Name</b></td>
+                    <td>@r.App.Employee.Department?.Name</td>
+                    <td>@(r.App.FirstPost?.Title ?? "現所属で継続")</td>
+                    <td class="nowrap">@r.App.RetirementDate.ToString("yyyy/MM/dd")</td>
+                    <td>@Ui.Status(r.App.Status)</td>
+                    <td>@(r.Review?.Decision is { } d ? Ui.Badge(Labels.Of(d), d == ReviewDecision.Decline ? "red" : "green", true) : Ui.Badge(r.Review is null ? "—" : Labels.Of(r.Review.Status), "gray", true))</td>
+                    <td>@Ui.Due(r.Due?.DueDate, today, r.Due?.CompletedAt is not null)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

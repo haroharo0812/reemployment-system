@@ -1,0 +1,86 @@
+@model Reemploy.Web.Pages.Hr.ApplicationModel
+@{
+    var a = Model.App;
+    var e = Model.Emp;
+    var today = Model.Today;
+    var stepIdx = Ui.StepIndex(a.Status);
+}
+<div class="stepper" role="list" aria-label="進み具合">
+    @for (var i = 0; i < Ui.ApplicantSteps.Length; i++)
+    {
+        var cls = Workflow.IsClosed(a.Status) ? "" : i < stepIdx || a.Status == AppStatus.Contracted ? "done" : i == stepIdx ? "now" : "";
+        <div class="st @cls" data-n="@(i + 1)" role="listitem">@Ui.ApplicantSteps[i].Name</div>
+    }
+</div>
+<div class="split">
+    <div>
+        <section class="card">
+            <h2>基本情報</h2>
+            <dl class="kv">
+                <dt>氏名</dt><dd>@e.Name（@e.Kana）</dd>
+                <dt>生年月日</dt><dd>@Labels.Date(e.BirthDate)（現在 @AgeRules.AgeOn(e.BirthDate, today) 歳）</dd>
+                <dt>入社日</dt><dd>@Labels.Date(e.HireDate)</dd>
+                <dt>現所属・役職</dt><dd>@e.Department?.Name　@e.JobTitle（@e.JobGrade）</dd>
+                <dt>勤務地</dt><dd>@e.Location?.Name</dd>
+                <dt>定年前の月額賃金</dt><dd>@Labels.Yen(e.MonthlySalary)</dd>
+                <dt>定年退職日</dt><dd>@Labels.Date(a.RetirementDate)</dd>
+                <dt>再雇用の開始予定日</dt><dd>@Labels.Date(a.PlannedStartDate)</dd>
+                <dt>再雇用の上限日（規程）</dt><dd>@Labels.Date(AgeRules.CapDate(e.BirthDate, Model.Settings.Int("Reemploy.MaxAge")))（@Model.Settings.Int("Reemploy.MaxAge") 歳到達後の 3 月 31 日）</dd>
+                <dt>受付日時</dt><dd>@Labels.DateTimeText(a.SubmittedAt)</dd>
+                <dt>第 1 希望</dt><dd>@(a.FirstPost is null ? "現所属で継続" : $"{a.FirstPost.Department?.Name} ／ {a.FirstPost.Title}")</dd>
+                @if (!string.IsNullOrEmpty(a.ClosedReason)) { <dt>終了の理由</dt><dd>@a.ClosedReason</dd> }
+            </dl>
+        </section>
+        <section class="card">
+            <h2>期限</h2>
+            <div class="table-wrap"><table class="grid">
+                <tbody>
+                @foreach (var d in Model.Deadlines)
+                {
+                    <tr><td>@Labels.Of(d.Stage)</td><td>@Ui.Due(d.DueDate, today, d.CompletedAt is not null)</td><td class="small muted">@(d.AutoSet ? "自動設定" : "手動変更: " + d.ChangeReason)</td></tr>
+                }
+                </tbody>
+            </table></div>
+        </section>
+    </div>
+    <div>
+        <section class="card">
+            <h2>担当</h2>
+            <form method="post" asp-page-handler="Owner" asp-route-id="@a.Id" class="btn-row">
+                <label for="ownerId" class="sr-only">人事担当者</label>
+                <select id="ownerId" name="ownerId" style="flex:1">@foreach (var h in Model.HrAccounts) { <option value="@h.Id" selected="@(h.Id == a.HrOwnerId)">@h.DisplayName</option> }</select>
+                <button class="btn btn-secondary btn-sm">変更</button>
+            </form>
+            <p class="small muted" style="margin-top:6px">受付時に担当件数が最も少ない人事担当者を自動で割り当てています。変更すると、チャットの参加者も入れ替わります。</p>
+        </section>
+        <section class="card">
+            <h2>経過</h2>
+            <ul class="timeline">
+                @foreach (var h in Model.History.Take(15))
+                {
+                    <li><div class="t-time">@Labels.DateTimeText(h.At)　@Model.Name(h.ActorId)</div><div class="t-body"><b>@Labels.Of(h.ToStatus)</b>@if (!string.IsNullOrEmpty(h.Comment)) { <div class="small">@h.Comment</div> }</div></li>
+                }
+            </ul>
+        </section>
+        @if (!Workflow.IsClosed(a.Status) && a.Status != AppStatus.Contracted)
+        {
+            <details class="box">
+                <summary>見送り・取下げを記録する</summary>
+                @if (a.Status is AppStatus.DeptReview or AppStatus.HrCheck)
+                {
+                    <form method="post" asp-page-handler="Reject" asp-route-id="@a.Id">
+                        <div class="field"><label for="rreason">見送りの理由</label>
+                            <div class="help">65 歳未満の見送りは、就業規則の解雇・退職事由（心身の故障、勤務状況の著しい不良など）に該当する場合に限られます。該当条項と事実を記録してください。</div>
+                            <textarea id="rreason" name="reason" required></textarea></div>
+                        <button class="btn btn-danger" data-confirm="この申請を見送りとします。元に戻せません。">見送りとする</button>
+                    </form>
+                    <hr />
+                }
+                <form method="post" asp-page-handler="Withdraw" asp-route-id="@a.Id">
+                    <div class="field"><label for="wreason">本人からの取下げの申出（理由）</label><textarea id="wreason" name="reason" required></textarea></div>
+                    <button class="btn btn-danger" data-confirm="本人の申出による取下げとして記録します。">取下げとして記録</button>
+                </form>
+            </details>
+        }
+    </div>
+</div>

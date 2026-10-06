@@ -1,0 +1,76 @@
+@page
+@model Reemploy.Web.Pages.Hr.Admin.FormsModel
+@{
+    ViewData["Title"] = "申請項目・汎用ページ";
+    ViewData["Crumbs"] = "設定 ／ 申請項目・汎用ページ";
+    string Acc(FieldAccess a) => Labels.Of(a);
+}
+<div class="page-head">
+    <div><h1>申請項目・汎用ページ</h1><p class="sub">応募ページの項目（必須・選択肢・入力制約）と、確認事項の汎用ページを設定します。表示権限は役割ごとの既定に加え、アカウントごとに上書きできます。</p></div>
+    <a class="btn btn-primary" href="/Hr/Admin/FieldEdit">＋ 申請ページに項目を追加</a>
+</div>
+<section class="card">
+    <div class="card-head"><h2>申請ページの項目</h2><span class="small muted">区分＝応募フォームのステップ</span></div>
+    <div class="table-wrap"><table class="grid">
+        <thead><tr><th>順</th><th>区分</th><th>項目</th><th>種類</th><th>必須</th><th>入力制約</th><th>応募者</th><th>受入部署</th><th>人事</th><th>個別設定</th><th>状態</th></tr></thead>
+        <tbody>
+        @foreach (var f in Model.AppFields)
+        {
+            <tr data-href="/Hr/Admin/FieldEdit?id=@f.Id" style="@(f.IsActive ? "" : "opacity:.5")">
+                <td>@f.SortOrder</td>
+                <td class="small nowrap">@f.Section</td>
+                <td><a href="/Hr/Admin/FieldEdit?id=@f.Id"><b>@f.Label</b></a> @if (f.IsSensitive) { @Ui.Badge("要配慮", "orange", true) }<div class="small muted mono">@f.Key</div></td>
+                <td class="small nowrap">@Labels.Of(f.Type)@if (f.OptionList.Any()) { <div class="muted">選択肢 @f.OptionList.Count() @(f.AllowOtherText ? "＋その他" : "")</div> }</td>
+                <td>@(f.Required ? Ui.Badge("必須", "red", true) : Ui.Badge("任意", "gray", true))</td>
+                <td class="small">@(f.MinLength is null && f.MaxLength is null ? "" : $"{f.MinLength ?? 0}〜{f.MaxLength?.ToString() ?? "∞"} 文字")@(f.Pattern is null ? "" : " 形式指定")</td>
+                <td class="small">@Acc(f.DefaultApplicant)</td><td class="small">@Acc(f.DefaultDept)</td><td class="small">@Acc(f.DefaultHr)</td>
+                <td class="small">@(Model.OverrideCounts.GetValueOrDefault(f.Id) is var n && n > 0 ? $"{n} 件" : "—")</td>
+                <td>@(f.IsActive ? Ui.Badge("使用中", "green", true) : Ui.Badge("停止", "gray", true))</td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+</section>
+<h2 style="margin-top:28px">確認事項の汎用ページ</h2>
+@foreach (var p in Model.Pages)
+{
+    <section class="card">
+        <div class="card-head">
+            <div><h3 style="margin:0">@p.Title <span class="small muted mono">@p.Code</span></h3><div class="small muted">入力する人: @Labels.Of(p.FillerRole)　／　「@Labels.Of(p.ShowFromStatus)」以降に表示　@(p.IsActive ? "" : "（停止中）")</div></div>
+            <a class="btn btn-secondary btn-sm" href="/Hr/Admin/FieldEdit?pageId=@p.Id">＋ 項目を追加</a>
+        </div>
+        <div class="table-wrap"><table class="grid">
+            <thead><tr><th>項目</th><th>種類</th><th>必須</th><th>応募者</th><th>受入部署</th><th>人事</th></tr></thead>
+            <tbody>@foreach (var f in p.Fields.OrderBy(f => f.SortOrder)) { <tr data-href="/Hr/Admin/FieldEdit?id=@f.Id"><td><a href="/Hr/Admin/FieldEdit?id=@f.Id">@f.Label</a></td><td class="small">@Labels.Of(f.Type)</td><td>@(f.Required ? "必須" : "任意")</td><td class="small">@Acc(f.DefaultApplicant)</td><td class="small">@Acc(f.DefaultDept)</td><td class="small">@Acc(f.DefaultHr)</td></tr> }</tbody>
+        </table></div>
+        <details class="box" style="margin-top:10px"><summary>ページの設定を変更</summary>
+            <form method="post" asp-page-handler="Page" asp-route-id="@p.Id">
+                <div class="form-grid">
+                    <div class="field"><label>コード</label><input name="Code" value="@p.Code" /></div>
+                    <div class="field"><label>名称</label><input name="Title" value="@p.Title" /></div>
+                    <div class="field span-2"><label>説明</label><input name="Description" value="@p.Description" /></div>
+                    <div class="field"><label>入力する人</label><select name="FillerRole">@foreach (var r in new[] { AccountRole.Applicant, AccountRole.Dept, AccountRole.Hr }) { <option value="@r" selected="@(p.FillerRole == r)">@Labels.Of(r)</option> }</select></div>
+                    <div class="field"><label>表示を始める状態</label><select name="ShowFromStatus">@foreach (var s in Enum.GetValues<AppStatus>().Where(s => s is not (AppStatus.Rejected or AppStatus.Withdrawn))) { <option value="@s" selected="@(p.ShowFromStatus == s)">@Labels.Of(s)</option> }</select></div>
+                    <div class="field"><label>表示順</label><input name="SortOrder" type="number" value="@p.SortOrder" /></div>
+                    <div class="field"><label class="choice" style="margin-top:28px"><input type="checkbox" name="IsActive" value="true" checked="@p.IsActive" /> 使用する</label></div>
+                </div>
+                <button class="btn btn-primary btn-sm">保存</button>
+            </form>
+        </details>
+    </section>
+}
+<details class="box">
+    <summary>＋ 汎用ページを追加</summary>
+    <form method="post" asp-page-handler="Page">
+        <div class="form-grid">
+            <div class="field"><label for="nCode">コード（英数字）</label><input id="nCode" name="Code" required /></div>
+            <div class="field"><label for="nTitle">名称</label><input id="nTitle" name="Title" required /></div>
+            <div class="field span-2"><label for="nDesc">説明</label><input id="nDesc" name="Description" /></div>
+            <div class="field"><label for="nRole">入力する人</label><select id="nRole" name="FillerRole">@foreach (var r in new[] { AccountRole.Applicant, AccountRole.Dept, AccountRole.Hr }) { <option value="@r">@Labels.Of(r)</option> }</select></div>
+            <div class="field"><label for="nShow">表示を始める状態</label><select id="nShow" name="ShowFromStatus">@foreach (var s in Enum.GetValues<AppStatus>().Where(s => s is not (AppStatus.Rejected or AppStatus.Withdrawn))) { <option value="@s">@Labels.Of(s)</option> }</select></div>
+            <div class="field"><label for="nSort">表示順</label><input id="nSort" name="SortOrder" type="number" value="10" /></div>
+            <input type="hidden" name="IsActive" value="true" />
+        </div>
+        <button class="btn btn-primary btn-sm">追加</button>
+    </form>
+</details>

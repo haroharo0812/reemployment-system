@@ -1,0 +1,18 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "エラー";
+    ViewData["Narrow"] = true;
+    var (title, text) = Model.Code switch
+    {
+        404 => ("ページが見つかりません", "URL が正しいか、閲覧できる範囲の情報かをご確認ください。"),
+        403 => ("この画面を表示する権限がありません", "必要な場合は人事部の管理者にお問い合わせください。"),
+        429 => ("操作が集中しています", "しばらく時間をおいてから、もう一度お試しください。"),
+        _ => ("処理中にエラーが発生しました", "お手数ですが、もう一度操作してください。解決しない場合は人事部にご連絡ください。"),
+    };
+}
+<div class="card center" style="padding:48px">
+    <h1>@title</h1>
+    <p class="muted">@text</p>
+    <a class="btn btn-primary" href="/">トップへ戻る</a>
+</div>

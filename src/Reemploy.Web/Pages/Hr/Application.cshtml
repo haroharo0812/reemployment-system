@@ -1,0 +1,338 @@
+@page "{id:int}"
+@model Reemploy.Web.Pages.Hr.ApplicationModel
+@{
+    var a = Model.App;
+    var e = Model.Emp;
+    var today = Model.Today;
+    ViewData["Title"] = $"{a.ApplicationNo} {e.Name}";
+    ViewData["Crumbs"] = $"人事 ／ 申請一覧 ／ {a.ApplicationNo}";
+    var tabs = new (string Key, string Label)[]
+    {
+        ("overview", "概要"), ("answers", "申請内容"), ("pages", "確認事項"), ("review", "部署審査"), ("conditions", "勤務条件"),
+        ("compliance", "法令・規程チェック"), ("memo", "覚書"), ("docs", "書類"), ("reneg", "再交渉"), ("deadlines", "期限・催促"),
+        ("chat", "チャット"), ("history", "変更履歴"),
+    };
+    var cur = Model.CurrentDeadline;
+    var age = AgeRules.AgeOn(e.BirthDate, a.PlannedStartDate);
+    var stepIdx = Ui.StepIndex(a.Status);
+}
+<section class="app-hero">
+    <div>
+        <h1>@e.Name <span class="muted" style="font-size:1rem">@e.Kana</span></h1>
+        <div class="meta">
+            <span>申請番号 <b>@a.ApplicationNo</b></span>
+            <span>社員番号 <b>@e.EmployeeNo</b></span>
+            <span>現所属 <b>@e.Department?.Name</b></span>
+            <span>定年退職日 <b>@Labels.Date(a.RetirementDate)</b>（開始時 @age 歳）</span>
+            <span>受入部署 <b>@(a.AssignedDepartment?.Name ?? "—")</b></span>
+            <span>人事担当 <b>@(a.HrOwner?.DisplayName ?? "未割当")</b></span>
+        </div>
+    </div>
+    <div style="text-align:right">
+        @Ui.Status(a.Status)
+        @if (cur is not null) { <div class="small" style="margin-top:6px">@Labels.Of(cur.Stage)の期限 @Ui.Due(cur.DueDate, today, cur.CompletedAt is not null)</div> }
+    </div>
+</section>
+<div class="next-action"><span><b>次にやること:</b> @Ui.NextAction(a.Status)</span></div>
+<nav class="tabs" aria-label="申請の詳細">
+    @foreach (var (k, l) in tabs)
+    {
+        <a href="/Hr/Application/@a.Id?tab=@k" class="@(Model.Tab == k ? "on" : "")" aria-current="@(Model.Tab == k ? "page" : "false")">@l
+            @if (Model.Badges.GetValueOrDefault(k == "chat" ? "chat" : k) > 0 && k is "compliance" or "reneg" or "chat") { <span class="dot" aria-label="要対応"></span> }</a>
+    }
+</nav>
+
+@switch (Model.Tab)
+{
+    case "answers":
+        <section class="card">
+            <div class="card-head"><h2>申請内容</h2><span class="small muted">項目ごとの表示権限が適用されています。要配慮個人情報を表示すると閲覧記録が残ります。</span></div>
+            <dl class="kv">
+                <dt>第 1 希望ポスト</dt><dd>@(a.FirstPost is null ? "現所属で継続" : $"{a.FirstPost.Department?.Name} ／ {a.FirstPost.Title}")</dd>
+                <dt>第 2 希望ポスト</dt><dd>@(a.SecondPost is null ? "—" : $"{a.SecondPost.Department?.Name} ／ {a.SecondPost.Title}")</dd>
+                <dt>書類の電子交付</dt><dd>@(a.ElectronicDeliveryConsent ? $"希望する（{Labels.DateTimeText(a.ElectronicDeliveryConsentAt)}）" : "希望しない（書面交付）")</dd>
+                @foreach (var (f, v, acc) in Model.Answers)
+                {
+                    <dt>@f.Label @if (f.IsSensitive) { @Ui.Badge("要配慮", "orange", true) }</dt>
+                    <dd>@(acc.CanRead ? FormValidator.Display(f, v) : FieldPolicy.MaskedText(v ?? ""))</dd>
+                }
+            </dl>
+        </section>
+        break;
+
+    case "pages":
+        @if (Model.GPages.Count == 0) { <div class="card empty">表示できる確認事項ページはありません。</div> }
+        @foreach (var (pg, fields) in Model.GPages)
+        {
+            var editable = fields.Any(f => Model.Policy.For(f).CanEdit);
+            <section class="card">
+                <div class="card-head"><h2>@pg.Title</h2><span class="small muted">入力: @Labels.Of(pg.FillerRole)　／　@Labels.Of(pg.ShowFromStatus) 以降に表示</span></div>
+                <p class="small muted">@pg.Description</p>
+                @if (editable && !Workflow.IsClosed(a.Status))
+                {
+                    <form method="post" asp-page-handler="Page" asp-route-id="@a.Id" novalidate>
+                        <input type="hidden" name="pageId" value="@pg.Id" />
+                        @foreach (var f in fields) { <partial name="_FieldInput" model="Model.Input(f)" /> }
+                        <button class="btn btn-primary">保存</button>
+                    </form>
+                }
+                else
+                {
+                    <dl class="kv">@foreach (var f in fields) { var acc = Model.Policy.For(f); <dt>@f.Label</dt><dd>@(acc.CanRead ? FormValidator.Display(f, Model.Values.GetValueOrDefault(f.Key)) : FieldPolicy.MaskedText(Model.Values.GetValueOrDefault(f.Key) ?? ""))</dd> }</dl>
+                }
+            </section>
+        }
+        break;
+
+    case "review":
+        <div class="split">
+            <div>
+                @foreach (var r in Model.Reviews)
+                {
+                    <section class="card">
+                        <div class="card-head"><h2>第 @r.Round 回　@r.Department?.Name</h2>@Ui.Badge(Labels.Of(r.Status), r.Status == ReviewStatus.Approved ? "green" : r.Status == ReviewStatus.Returned ? "orange" : "gray")</div>
+                        <dl class="kv">
+                            <dt>受入可否</dt><dd>@(r.Decision is { } d ? Labels.Of(d) : "未入力")</dd>
+                            <dt>評価</dt><dd>専門性 @(r.ScoreSkill?.ToString() ?? "—") ／ 意欲 @(r.ScoreMotivation?.ToString() ?? "—") ／ 適合 @(r.ScoreFit?.ToString() ?? "—")</dd>
+                            <dt>所見</dt><dd>@r.Comment</dd>
+                            @if (!string.IsNullOrEmpty(r.DeclineReason)) { <dt>受入不可の理由</dt><dd>@r.DeclineReason</dd> }
+                            <dt>審査者</dt><dd>@r.Reviewer?.DisplayName　@Labels.DateTimeText(r.SubmittedAt)</dd>
+                            <dt>承認者</dt><dd>@r.Approver?.DisplayName　@Labels.DateTimeText(r.ApprovedAt)　@r.ApproverComment</dd>
+                        </dl>
+                    </section>
+                }
+            </div>
+            <div>
+                @if (a.Status is AppStatus.HrCheck or AppStatus.DeptReview or AppStatus.DeptApproval)
+                {
+                    <section class="card">
+                        <h2>受入部署を変更する</h2>
+                        <p class="small muted">受入不可の場合や、第 2 希望の部署で審査する場合に使います。新しい部署に審査依頼が届き、部署審査の期限が今日から再設定されます。</p>
+                        <form method="post" asp-page-handler="Assign" asp-route-id="@a.Id">
+                            <div class="field"><label for="departmentId">新しい受入部署</label>
+                                <select id="departmentId" name="departmentId">
+                                    @if (a.SecondPost is not null) { <option value="@a.SecondPost.DepartmentId">（第 2 希望）@a.SecondPost.Department?.Name</option> }
+                                    @foreach (var d in Model.Departments) { <option value="@d.Id" selected="@(d.Id == a.AssignedDepartmentId)">@d.Name</option> }
+                                </select></div>
+                            <div class="field"><label for="reason">変更の理由</label><textarea id="reason" name="reason" required></textarea></div>
+                            <button class="btn btn-primary" data-confirm="受入部署を変更して審査を依頼します。">変更して審査を依頼</button>
+                        </form>
+                    </section>
+                }
+            </div>
+        </div>
+        break;
+
+    case "conditions":
+        <partial name="_TabConditions" model="Model" />
+        break;
+
+    case "compliance":
+        <partial name="_TabCompliance" model="Model" />
+        break;
+
+    case "memo":
+        <partial name="_TabMemo" model="Model" />
+        break;
+
+    case "docs":
+        <section class="card">
+            <div class="card-head">
+                <h2>契約書類</h2>
+                @if (a.Status == AppStatus.MemoAgreed)
+                {
+                    <form method="post" asp-page-handler="Issue" asp-route-id="@a.Id"><button class="btn btn-accent" data-confirm="合意済みの勤務条件で契約書類一式を発行し、本人に通知します。">書類一式を発行する</button></form>
+                }
+            </div>
+            @if (Model.Docs.Count == 0) { <div class="empty">まだ書類は発行されていません。覚書の合意後に発行できます。</div> }
+            else
+            {
+                <div class="table-wrap"><table class="grid">
+                    <thead><tr><th>文書番号</th><th>書類</th><th>状態</th><th>発行日時</th><th>受領</th><th>保存期限</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var d in Model.Docs)
+                    {
+                        <tr style="@(d.Status != DocStatus.Issued ? "opacity:.6" : "")">
+                            <td class="nowrap mono">@d.DocNo</td><td><a href="/Documents/View/@d.Id">@d.Title</a></td>
+                            <td>@Ui.Badge(Labels.Of(d.Status), d.Status == DocStatus.Issued ? "green" : "gray")</td>
+                            <td class="nowrap">@Labels.DateTimeText(d.IssuedAt)</td>
+                            <td class="nowrap">@(d.ReceivedAt is null ? Ui.Badge("未受領", "amber") : Ui.Badge(d.ReceivedAt.Value.ToString("M/d HH:mm"), "green"))</td>
+                            <td class="nowrap">@d.RetentionUntil.ToString("yyyy/MM/dd")</td>
+                            <td class="right nowrap">
+                                <a class="btn btn-secondary btn-sm" href="/Documents/View/@d.Id?handler=Docx">Word</a>
+                                @if (d.Status == DocStatus.Issued && d.ReceivedAt is null && a.Status == AppStatus.DocsIssued)
+                                {
+                                    <form method="post" asp-page-handler="Receipt" asp-route-id="@a.Id" class="inline-form"><input type="hidden" name="docId" value="@d.Id" /><button class="btn btn-secondary btn-sm" data-confirm="書面で交付し、本人が受領したことを代理で記録します。">書面受領を記録</button></form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+                <p class="small muted" style="margin-top:8px">書類は発行時の内容で固定され、SHA-256 の指紋で改ざんを検知します。条件変更時は新しい版を発行し、旧版は「旧版」として保存します。保存期限は契約期間満了日から @Model.Settings.Int("Law.RetentionYears") 年です。</p>
+            }
+        </section>
+        break;
+
+    case "reneg":
+        <div class="split">
+            <div>
+                <section class="card">
+                    <h2>再交渉の記録</h2>
+                    @if (Model.Renegotiations.Count == 0) { <div class="empty">再交渉の記録はありません。</div> }
+                    @foreach (var r in Model.Renegotiations)
+                    {
+                        <div style="border-bottom:1px solid var(--line-2);padding:10px 0">
+                            <div class="btn-row">@Ui.Badge(Labels.Of(r.Status), r.Status == RenegotiationStatus.Open ? "orange" : r.Status == RenegotiationStatus.Closed ? "green" : "gray") <b>@r.Category</b>
+                                <span class="small muted">申出 @r.RequestedBy?.DisplayName（@(r.RequestedBy is null ? "" : Labels.Of(r.RequestedBy.Role))）@Labels.DateTimeText(r.OpenedAt)</span></div>
+                            <div>@r.Reason</div>
+                            <div class="small muted">第 @r.FromVersion 版 → @(r.ToVersion is null ? "（未確定）" : $"第 {r.ToVersion} 版")　@(r.ClosedAt is null ? "" : "完了 " + Labels.DateTimeText(r.ClosedAt))</div>
+                            @if (!string.IsNullOrEmpty(r.Outcome)) { <div class="small">結果: @r.Outcome</div> }
+                        </div>
+                    }
+                </section>
+                @if (Model.Conditions.Count > 1)
+                {
+                    <section class="card">
+                        <h2>版の推移</h2>
+                        <div class="table-wrap"><table class="grid">
+                            <thead><tr><th>版</th><th>作成理由</th><th>状態</th><th>週日数</th><th>賃金</th><th>合意日</th></tr></thead>
+                            <tbody>@foreach (var c in Model.Conditions) { <tr><td><a href="?tab=conditions&v=@c.Version">第 @c.Version 版</a></td><td>@Labels.Of(c.Origin) @c.ChangeReason</td><td>@Ui.Badge(Labels.Of(c.Status), c.Status == ConditionStatus.Agreed ? "green" : "gray")</td><td>@c.DaysPerWeek</td><td class="nowrap">@DocumentFactory.WageText(c)</td><td class="nowrap">@Labels.DateTimeText(c.AgreedAt)</td></tr> }</tbody>
+                        </table></div>
+                    </section>
+                }
+            </div>
+            <div>
+                @if (a.Status is AppStatus.MemoAgreed or AppStatus.DocsIssued or AppStatus.Contracted)
+                {
+                    <section class="card">
+                        <h2>再交渉を開始する</h2>
+                        <p class="small muted">合意後に条件を見直す場合に使います。開始すると「再交渉中」になり、経緯がすべて記録されます。</p>
+                        <form method="post" asp-page-handler="Renegotiate" asp-route-id="@a.Id">
+                            <div class="field"><label for="category">見直す内容</label><select id="category" name="category"><option>勤務日数</option><option>勤務時間</option><option>勤務地</option><option>業務内容</option><option>賃金</option><option>契約期間</option><option>その他</option></select></div>
+                            <div class="field"><label for="reason2">理由・経緯</label><textarea id="reason2" name="reason" required></textarea></div>
+                            <button class="btn btn-primary">再交渉を開始</button>
+                        </form>
+                    </section>
+                }
+                @if (a.Status == AppStatus.Renegotiating)
+                {
+                    <section class="card">
+                        <h2>再交渉を進める</h2>
+                        <form method="post" asp-page-handler="RenegDraft" asp-route-id="@a.Id"><button class="btn btn-accent" style="width:100%">新しい版の勤務条件を作成する</button></form>
+                        <hr />
+                        <form method="post" asp-page-handler="RenegCancel" asp-route-id="@a.Id">
+                            <div class="field"><label for="outcome">取りやめる場合の経緯</label><textarea id="outcome" name="outcome" required></textarea></div>
+                            <button class="btn btn-danger" data-confirm="再交渉を取りやめ、現行の条件を維持します。">取りやめる（現行条件を維持）</button>
+                        </form>
+                    </section>
+                }
+            </div>
+        </div>
+        break;
+
+    case "deadlines":
+        <div class="split">
+            <section class="card">
+                <div class="card-head"><h2>期限（受付時に自動設定）</h2>
+                    @if (!Workflow.IsClosed(a.Status) && a.Status != AppStatus.Contracted)
+                    {
+                        <form method="post" asp-page-handler="Recalc" asp-route-id="@a.Id"><button class="btn btn-secondary btn-sm" data-confirm="今日を起点に、現在の工程以降の期限をルールどおり再計算します。">ルールで再計算</button></form>
+                    }
+                </div>
+                <div class="table-wrap"><table class="grid">
+                    <thead><tr><th>工程</th><th>期限</th><th>当初の期限</th><th>設定</th><th>催促</th><th>変更</th></tr></thead>
+                    <tbody>
+                    @foreach (var d in Model.Deadlines)
+                    {
+                        <tr class="@(d == cur ? Ui.DueClass(d.DueDate, today) : "")">
+                            <td><b>@Labels.Of(d.Stage)</b>@if (d == cur) { <div>@Ui.Badge("現在の工程", "blue", true)</div> }</td>
+                            <td>@Ui.Due(d.DueDate, today, d.CompletedAt is not null)</td>
+                            <td class="nowrap small">@d.OriginalDueDate.ToString("yyyy/MM/dd")</td>
+                            <td class="small">@(d.AutoSet ? "自動" : "手動")@if (d.Compressed) { <div>@Ui.Badge("日程圧縮", "amber", true)</div> }@if (!string.IsNullOrEmpty(d.ChangeReason)) { <div class="muted">@d.ChangeReason</div> }</td>
+                            <td class="small nowrap">@d.RemindCount 回<br />@Labels.DateTimeText(d.LastRemindedAt)</td>
+                            <td>
+                                @if (d.CompletedAt is null)
+                                {
+                                    <details><summary class="small" style="cursor:pointer;color:var(--brand-2)">変更</summary>
+                                        <form method="post" asp-page-handler="Deadline" asp-route-id="@a.Id" style="margin-top:6px;min-width:200px">
+                                            <input type="hidden" name="deadlineId" value="@d.Id" />
+                                            <input type="date" name="due" value="@d.DueDate.ToString("yyyy-MM-dd")" aria-label="新しい期限" />
+                                            <input name="reason" placeholder="変更理由（必須）" style="margin-top:6px" required />
+                                            <button class="btn btn-secondary btn-sm" style="margin-top:6px">変更</button>
+                                        </form>
+                                    </details>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+                <p class="small muted" style="margin-top:8px">期限が定年退職日までに収まらない場合は、各工程の日数を比率で圧縮します（「日程圧縮」表示）。休日・会社休日は営業日の計算から除きます。</p>
+            </section>
+            <div>
+                <section class="card">
+                    <h2>既定文で催促する</h2>
+                    <form method="post" asp-page-handler="Remind" asp-route-id="@a.Id">
+                        <div class="field"><label for="template">既定文</label><select id="template" name="template">@foreach (var t in Model.Templates.Where(t => t.Code.StartsWith("REMIND") || t.Code is "GENERAL_NOTICE" or "OVERDUE_ESCALATION")) { <option value="@t.Code">@t.Name</option> }</select></div>
+                        <div class="field"><label for="recipient">送り先</label><select id="recipient" name="recipient">@foreach (var r in Enum.GetValues<RecipientKind>()) { <option value="@r">@Labels.Of(r)</option> }</select></div>
+                        <button class="btn btn-primary">送信する</button>
+                    </form>
+                </section>
+                <section class="card">
+                    <h2>この申請のメール送信履歴</h2>
+                    @if (Model.Mails.Count == 0) { <div class="empty">送信履歴はありません。</div> }
+                    @foreach (var m in Model.Mails)
+                    {
+                        <details class="box"><summary>@Labels.DateTimeText(m.CreatedAt)　@m.Subject</summary>
+                            <div class="small">宛先: @m.To　@Ui.Badge(Labels.Of(m.Status), m.Status == MailStatus.Sent ? "green" : m.Status == MailStatus.Failed ? "red" : "amber")　@m.Trigger</div>
+                            <pre class="small" style="white-space:pre-wrap;font-family:inherit">@m.Body</pre>
+                        </details>
+                    }
+                </section>
+            </div>
+        </div>
+        break;
+
+    case "chat":
+        <div class="split">
+            <section class="card">
+                <h2>参加しているスレッド</h2>
+                <p class="small muted">この申請には @Model.ThreadCountAll 件のスレッドがあります。参加していないスレッドの内容は、人事の管理者でも表示できません。</p>
+                @if (Model.Threads.Count == 0) { <div class="empty">参加しているスレッドはありません。</div> }
+                @foreach (var (t, unread, last) in Model.Threads)
+                {
+                    <a class="card flat" style="display:block;text-decoration:none;color:inherit;padding:12px 16px;margin-bottom:10px" href="/Chat/Thread/@t.Id">
+                        <div class="btn-row between"><b>@t.Title</b>@if (unread > 0) { <span class="pill-count">@unread</span> }</div>
+                        <div class="small muted">参加者: @string.Join("、", t.Participants.Select(p => p.Account!.DisplayName))</div>
+                        <div class="small">@(last?.Body ?? "（まだメッセージはありません）")</div>
+                    </a>
+                }
+            </section>
+            <section class="card">
+                <h2>新しいスレッドを作る</h2>
+                <form method="post" asp-page-handler="Thread" asp-route-id="@a.Id">
+                    <div class="field"><label for="title">件名</label><input id="title" name="title" required maxlength="100" placeholder="例: 通勤経路の確認について" /></div>
+                    <fieldset style="border:0;padding:0;margin:0 0 16px">
+                        <legend class="label">参加者（連絡担当者）</legend>
+                        <div class="choice-list">
+                            @foreach (var c in Model.ChatCandidates.Where(c => c.Id != Model.Me.Id))
+                            {
+                                <label class="choice"><input type="checkbox" name="participants" value="@c.Id" /> <span>@c.DisplayName <span class="small muted">（@Labels.Of(c.Role)）</span></span></label>
+                            }
+                        </div>
+                    </fieldset>
+                    <button class="btn btn-primary">作成する</button>
+                </form>
+            </section>
+        </div>
+        break;
+
+    case "history":
+        <partial name="_TabHistory" model="Model" />
+        break;
+
+    default:
+        <partial name="_TabOverview" model="Model" />
+        break;
+}

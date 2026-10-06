@@ -1,0 +1,75 @@
+@page "/Account/Login"
+@model Reemploy.Web.Pages.Auth.LoginModel
+@{
+    Layout = null;
+    var demo = new (string Role, string Login, string Name)[]
+    {
+        ("人事管理者", "hradmin", "人事部 管理者"),
+        ("人事担当", "hr.sato", "佐藤 美咲"),
+        ("人事担当（健康情報は伏字）", "hr.tanaka", "田中 健一"),
+        ("受入部署（担当）", "dev.suzuki", "設計開発部 課長"),
+        ("受入部署（部署長）", "dev.takahashi", "設計開発部 部長"),
+        ("受入部署（部署長）", "mfg.yamamoto", "熊本工場 製造課長"),
+        ("応募者（本人確認中）", "10020518", "上田 博之"),
+        ("応募者（書類受領待ち）", "10020412", "石井 和子"),
+        ("応募者（入力途中）", "10021628", "関 美和"),
+        ("応募者（未応募）", "10021739", "高田 誠一"),
+    };
+}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ログイン | 再雇用制度管理</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+<div class="auth-wrap">
+    <section class="auth-art" aria-hidden="true">
+        <div>
+            <div class="portal-brand" style="color:#fff"><span class="mark" style="background:rgba(255,255,255,.15)">再</span><span class="name" style="color:#fff">@Model.CompanyName<small style="color:#c9d5ee">NEXT CAREER ─ 再雇用制度</small></span></div>
+        </div>
+        <div>
+            <h1>これまでの経験を、<br />これからの力に。</h1>
+            <p>定年後の働き方の応募から、受入部署の審査、人事部の確認、合意事項の確認、契約書類の受け取りまで、すべての手続をこのページで行えます。</p>
+        </div>
+        <p class="small" style="color:#9fb0cf">社員の方は社員番号でログインしてください。</p>
+    </section>
+    <section class="auth-form">
+        <div class="auth-card">
+            <h2 style="font-family:var(--mincho);letter-spacing:.08em">ログイン</h2>
+            @if (Model.Error is not null) { <div class="alert alert-error" role="alert">@Model.Error</div> }
+            <form method="post">
+                <div class="field">
+                    <label for="LoginId">ログイン ID（社員番号）</label>
+                    <input id="LoginId" name="LoginId" value="@Model.LoginId" autocomplete="username" required autofocus />
+                </div>
+                <div class="field">
+                    <label for="Password">パスワード</label>
+                    <input id="Password" name="Password" type="password" autocomplete="current-password" required />
+                </div>
+                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+                <button class="btn btn-primary btn-lg" style="width:100%">ログイン</button>
+            </form>
+            <p class="small muted" style="margin-top:14px">初めて利用する方は、人事部から届いた案内メールのリンクからパスワードを設定してください。5 回続けて間違えると 15 分間ログインできなくなります。</p>
+            @if (Model.ShowDemo)
+            {
+                <details class="demo-accounts">
+                    <summary>デモ用アカウント（パスワードは共通: @Reemploy.Core.Data.Seeder.DemoPassword）</summary>
+                    <table>
+                        @foreach (var d in demo)
+                        {
+                            <tr><td>@d.Role</td><td><button type="button" data-demo-login="@d.Login" data-demo-pass="@Reemploy.Core.Data.Seeder.DemoPassword">@d.Login</button></td><td class="muted">@d.Name</td></tr>
+                        }
+                    </table>
+                </details>
+            }
+            <p class="small" style="margin-top:16px"><a href="/">← 再雇用制度のご案内へ</a></p>
+        </div>
+    </section>
+</div>
+<script src="~/js/site.js" asp-append-version="true"></script>
+</body>
+</html>

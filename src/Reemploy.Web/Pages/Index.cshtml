@@ -1,0 +1,86 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "再雇用制度のご案内";
+    var p = Model.Policy;
+    var loggedIn = User.Identity?.IsAuthenticated == true;
+}
+<section class="hero">
+    <svg class="art" viewBox="0 0 460 360" aria-hidden="true">
+        <defs>
+            <linearGradient id="ga" x1="0" x2="1"><stop offset="0" stop-color="#c99a52" stop-opacity=".95" /><stop offset="1" stop-color="#e9c58a" stop-opacity=".6" /></linearGradient>
+        </defs>
+        <circle cx="300" cy="200" r="150" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1" />
+        <circle cx="300" cy="200" r="110" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1" />
+        <circle cx="300" cy="200" r="70" fill="rgba(255,255,255,.06)" />
+        <path d="M40 320 C 140 300, 200 220, 300 200 S 420 120, 450 60" fill="none" stroke="url(#ga)" stroke-width="6" stroke-linecap="round" />
+        <circle cx="300" cy="200" r="10" fill="#e9c58a" />
+        <circle cx="450" cy="60" r="7" fill="#fff" opacity=".9" />
+        <g fill="rgba(255,255,255,.55)">
+            <rect x="120" y="270" width="16" height="50" rx="3" /><rect x="146" y="250" width="16" height="70" rx="3" /><rect x="172" y="228" width="16" height="92" rx="3" />
+        </g>
+    </svg>
+    <span class="eyebrow">NEXT CAREER PROGRAM</span>
+    <h1>培ってきた経験を、<br />次の世代とこれからの仕事へ。</h1>
+    <p class="lead">@p.CompanyName の再雇用制度は、定年（@(p.Int("Retirement.Age")) 歳）を迎える社員の皆さまが、希望に応じて @(p.Int("Reemploy.MaxAge")) 歳まで働き続けられる制度です。勤務形態・勤務地・業務の希望をお聞きし、受入部署と人事部が一緒に条件を整えます。</p>
+    <div class="btn-row">
+        @if (loggedIn)
+        {
+            <a class="btn btn-accent btn-lg" href="/Apply">応募フォームへ進む</a>
+            <a class="btn btn-secondary btn-lg" href="/My">手続の状況を確認する</a>
+        }
+        else
+        {
+            <a class="btn btn-accent btn-lg" href="/Account/Login?ReturnUrl=%2FApply">ログインして応募する</a>
+            <a class="btn btn-secondary btn-lg" href="#flow">手続の流れを見る</a>
+        }
+    </div>
+</section>
+
+<div class="features">
+    <div class="feature"><div class="f-ico" aria-hidden="true">◇</div><h3>選べる働き方</h3><p>フルタイムのほか、短時間勤務や週 3〜4 日の日数限定勤務も選べます。介護や通院など、生活に合わせた働き方をご相談ください。</p></div>
+    <div class="feature"><div class="f-ico" aria-hidden="true">✦</div><h3>経験を活かす受入ポスト</h3><p>各部署が「技術継承」「後進育成」「顧客関係」など、皆さまの経験を必要とするポストを用意しています。</p></div>
+    <div class="feature"><div class="f-ico" aria-hidden="true">✓</div><h3>条件は書面で確認</h3><p>合意前に「覚書」で勤務条件を一つずつ確認できます。認識に違いがあれば、その場で申し出られます。</p></div>
+    <div class="feature"><div class="f-ico" aria-hidden="true">✉</div><h3>人事部と直接やり取り</h3><p>専用のチャットで人事担当者に相談できます。やり取りは連絡担当者だけが見られます。</p></div>
+</div>
+
+<div class="section-title" id="flow"><span class="en">FLOW</span><h2>手続の流れ</h2></div>
+<ol class="flow">
+    <li><b>応募</b><span>希望する働き方・経験を入力して提出します（途中保存できます）。</span></li>
+    <li><b>受入部署の審査</b><span>希望ポストの部署が面談・審査を行い、業務内容を提案します。</span></li>
+    <li><b>人事部の確認</b><span>法令・社内規程に沿っているかを人事部が確認します。</span></li>
+    <li><b>覚書の確認</b><span>合意事項を一つずつ確認し、相違がないかを回答します。</span></li>
+    <li><b>契約書類の受領</b><span>労働条件通知書などの書類一式を受け取り、受領を確認します。</span></li>
+</ol>
+
+@if (Model.Posts.Count > 0)
+{
+    <div class="section-title" id="posts"><span class="en">POSITIONS</span><h2>現在募集中の受入ポスト</h2></div>
+    <div class="posts">
+        @foreach (var x in Model.Posts)
+        {
+            <article class="post">
+                <div class="p-dept">@x.Department?.Name</div>
+                <h3>@x.Title</h3>
+                <div class="p-tags">
+                    @Ui.Badge(Labels.Of(x.WorkStyle), "blue", true)
+                    @Ui.Badge($"週{x.DaysPerWeek}日", "gray", true)
+                    @Ui.Badge(x.Location?.Name ?? "", "violet", true)
+                </div>
+                <p class="p-desc">@x.Description</p>
+                <div class="small muted">求める経験: @x.RequiredSkills</div>
+                <div class="small"><b>@Labels.Of(x.WageType) @x.WageMin.ToString("#,0")〜@x.WageMax.ToString("#,0") 円</b>　募集 @x.Headcount 名</div>
+            </article>
+        }
+    </div>
+}
+
+<div class="section-title" id="faq"><span class="en">FAQ</span><h2>よくあるご質問</h2></div>
+<div class="faq">
+    <details><summary>再雇用を希望すれば、必ず雇用されますか？</summary><p>@(p.Int("Reemploy.MaxAge")) 歳までは、希望者全員を継続雇用の対象としています（就業規則の解雇・退職事由に該当する場合を除きます）。受入部署の審査は、配置先と業務内容を決めるためのものです。</p></details>
+    <details><summary>賃金はどのように決まりますか？</summary><p>受入ポストの職務内容・責任の程度・勤務日数に応じて決まります。定年前との違いは、賃金項目ごとに理由を記載した「待遇に関する説明書」でお渡しします。また、待遇の違いについてはいつでも説明を求めることができます。</p></details>
+    <details><summary>入力の途中でやめても大丈夫ですか？</summary><p>入力内容は自動で下書き保存されます。次にログインしたときに続きから入力できます。</p></details>
+    <details><summary>健康面の配慮事項は誰が見ますか？</summary><p>人事部のうち、規程で定めた担当者だけが閲覧します。受入部署には配慮の要否のみ伝え、詳しい内容は必要な範囲で本人の同意を得て共有します。閲覧した記録はすべて残ります。</p></details>
+    <details><summary>契約後に条件を見直したくなったら？</summary><p>「再雇用確認ページ」から条件変更（再交渉）を申し出られます。見直しの経緯と変更前後の条件はすべて記録され、変更後の条件で改めて書類を発行します。</p></details>
+    <details><summary>年金や高年齢雇用継続給付の相談はできますか？</summary><p>人事部が試算をもとにご案内します。高年齢雇用継続給付は、2025 年 4 月以降に 60 歳になる方は支給率の上限が賃金の 10% です。在職老齢年金は 2026 年 4 月から支給停止の基準額が月 65 万円になりました。</p></details>
+</div>

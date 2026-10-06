@@ -1,0 +1,55 @@
+@page
+@model Reemploy.Web.Pages.Dept.PostsModel
+@{
+    ViewData["Title"] = "受入ポスト";
+    ViewData["Crumbs"] = "受入部署 ／ 受入ポスト";
+    var p = Model.Editing ?? new AcceptancePost { IsOpen = true, DaysPerWeek = 5, Headcount = 1 };
+    var isNew = Model.Editing is null;
+}
+<div class="page-head">
+    <div><h1>受入ポスト</h1><p class="sub">再雇用者に任せたい業務を「ポスト」として登録すると、応募ページに掲載され、応募者が希望先として選べます。</p></div>
+</div>
+<div class="split">
+    <div>
+        @if (Model.Posts.Count == 0)
+        {
+            <div class="card empty"><span class="empty-icon">＋</span>まだ受入ポストがありません。右のフォームから登録してください。</div>
+        }
+        @foreach (var x in Model.Posts)
+        {
+            <article class="card">
+                <div class="card-head">
+                    <h3>@x.Title</h3>
+                    <div class="btn-row">@(x.IsOpen ? Ui.Badge("募集中", "green") : Ui.Badge("募集終了", "gray")) <a class="btn btn-secondary btn-sm" href="?edit=@x.Id">編集</a></div>
+                </div>
+                <p>@x.Description</p>
+                <div class="small muted">求める経験: @x.RequiredSkills</div>
+                <div class="small">@Labels.Of(x.WorkStyle)・週 @x.DaysPerWeek 日 ／ @x.Location?.Name ／ @Labels.Of(x.WageType) @x.WageMin.ToString("#,0")〜@x.WageMax.ToString("#,0") 円 ／ 募集 @x.Headcount 名 ／ <b>第 1 希望の応募 @Model.Applicants.GetValueOrDefault(x.Id) 名</b></div>
+            </article>
+        }
+    </div>
+    <section class="card">
+        <h2>@(isNew ? "ポストを登録" : "ポストを編集")</h2>
+        <form method="post" asp-page-handler="Save">
+            @if (!isNew) { <input type="hidden" name="id" value="@p.Id" /> }
+            <div class="field"><label for="Title">ポスト名 <span class="req">必須</span></label><input id="Title" name="Title" value="@p.Title" maxlength="100" required /></div>
+            <div class="field"><label for="Description">業務内容 <span class="req">必須</span></label><textarea id="Description" name="Description" data-max="2000" required>@p.Description</textarea></div>
+            <div class="field"><label for="RequiredSkills">求める経験・スキル</label><input id="RequiredSkills" name="RequiredSkills" value="@p.RequiredSkills" maxlength="500" /></div>
+            <div class="field"><label for="LocationId">勤務地</label><select id="LocationId" name="LocationId">@foreach (var l in Model.Locations) { <option value="@l.Id" selected="@(p.LocationId == l.Id)">@l.Name</option> }</select></div>
+            <div class="inline-fields">
+                <div class="field"><label for="WorkStyle">勤務形態</label><select id="WorkStyle" name="WorkStyle">@foreach (var v in Enum.GetValues<WorkStyle>()) { <option value="@v" selected="@(p.WorkStyle == v)">@Labels.Of(v)</option> }</select></div>
+                <div class="field"><label for="DaysPerWeek">週の日数</label><input id="DaysPerWeek" name="DaysPerWeek" type="number" min="1" max="6" value="@p.DaysPerWeek" /></div>
+            </div>
+            <div class="inline-fields">
+                <div class="field"><label for="WageType">賃金形態</label><select id="WageType" name="WageType">@foreach (var v in Enum.GetValues<WageType>()) { <option value="@v" selected="@(p.WageType == v)">@Labels.Of(v)</option> }</select></div>
+                <div class="field"><label for="WageMin">下限（円）</label><input id="WageMin" name="WageMin" type="number" min="0" value="@p.WageMin.ToString("0")" /></div>
+                <div class="field"><label for="WageMax">上限（円）</label><input id="WageMax" name="WageMax" type="number" min="0" value="@p.WageMax.ToString("0")" /></div>
+            </div>
+            <div class="inline-fields">
+                <div class="field"><label for="Headcount">募集人数</label><input id="Headcount" name="Headcount" type="number" min="1" value="@p.Headcount" /></div>
+                <div class="field"><label class="choice" style="margin-top:28px"><input type="checkbox" name="IsOpen" value="true" checked="@p.IsOpen" /> 募集中</label></div>
+            </div>
+            <div class="btn-row"><button class="btn btn-primary">@(isNew ? "登録する" : "更新する")</button>@if (!isNew) { <a class="btn btn-ghost" href="/Dept/Posts">新規登録に戻る</a> }</div>
+        </form>
+    </section>
+</div>

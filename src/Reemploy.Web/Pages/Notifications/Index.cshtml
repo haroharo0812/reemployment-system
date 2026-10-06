@@ -1,0 +1,33 @@
+@page
+@model Reemploy.Web.Pages.Notifications.IndexModel
+@{
+    ViewData["Title"] = "通知";
+    ViewData["Crumbs"] = "通知";
+    ViewData["Narrow"] = true;
+}
+<div class="page-head">
+    <div><h1>@(Model.Me.Role == AccountRole.Applicant ? "お知らせ" : "通知")</h1><p class="sub">新しいものから最大 200 件を表示します。</p></div>
+    <form method="post" asp-page-handler="ReadAll"><button class="btn btn-secondary btn-sm">すべて既読にする</button></form>
+</div>
+@if (Model.Items.Count == 0)
+{
+    <div class="card empty"><span class="empty-icon">🔔</span>通知はありません。</div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th style="width:80px"></th><th>内容</th><th class="nowrap">日時</th></tr></thead>
+            <tbody>
+            @foreach (var n in Model.Items)
+            {
+                <tr data-href="/Notifications?handler=Open&id=@n.Id" style="@(n.ReadAt is null ? "font-weight:700" : "")">
+                    <td>@(n.ReadAt is null ? Ui.Badge("未読", "blue") : Ui.Badge("既読", "gray", true))</td>
+                    <td><a href="/Notifications?handler=Open&id=@n.Id">@n.Title</a><div class="small muted" style="font-weight:400">@n.Body</div></td>
+                    <td class="nowrap small">@Labels.DateTimeText(n.CreatedAt)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

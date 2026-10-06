@@ -1,0 +1,172 @@
+@page "{id:int}"
+@model Reemploy.Web.Pages.Dept.ReviewModel
+@{
+    var a = Model.App;
+    var e = a.Employee!;
+    var r = Model.Review;
+    var c = Model.Cond;
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    ViewData["Title"] = $"審査 {a.ApplicationNo}";
+    ViewData["Crumbs"] = $"受入部署 ／ 審査・受入一覧 ／ {a.ApplicationNo}";
+    var ed = Model.Editable;
+    var years = AgeRules.AgeOn(e.HireDate, today);
+}
+<section class="app-hero">
+    <div>
+        <h1>@e.Name <span class="muted" style="font-size:1rem">@e.Kana</span></h1>
+        <div class="meta">
+            <span>申請番号 <b>@a.ApplicationNo</b></span>
+            <span>現所属 <b>@e.Department?.Name　@e.JobTitle</b></span>
+            <span>勤続 <b>約 @years 年</b></span>
+            <span>定年退職日 <b>@Labels.Date(a.RetirementDate)</b></span>
+            <span>審査期限 @Ui.Due(Model.Due?.DueDate, today, Model.Due?.CompletedAt is not null)</span>
+        </div>
+    </div>
+    <div class="btn-row" style="align-items:flex-start">
+        @Ui.Status(a.Status)
+        @if (Model.ChatThreadId > 0) { <a class="btn btn-secondary btn-sm" href="/Chat/Thread/@Model.ChatThreadId">✉ 人事とチャット</a> }
+    </div>
+</section>
+@if (a.AssignedDepartmentId != Model.Me.DepartmentId)
+{
+    <div class="alert alert-info">この申請は現在、別の部署（@a.AssignedDepartment?.Name）で審査しています。自部署の審査記録だけを表示しています。</div>
+}
+else if (ed)
+{
+    <div class="next-action"><span><b>次にやること:</b> 応募内容を確認し、受入可否・評価と、受入れる場合の業務内容・勤務条件の案を入力して提出してください。@(r.Status == ReviewStatus.Returned ? "（部署長から差戻しがあります）" : "")</span></div>
+}
+else if (Model.CanApprove)
+{
+    <div class="next-action"><span><b>次にやること:</b> 担当者の審査結果を確認し、承認するか差し戻してください。</span></div>
+}
+@if (r.Status == ReviewStatus.Returned && !string.IsNullOrEmpty(r.ApproverComment)) { <div class="alert alert-warn">差戻しの理由: @r.ApproverComment</div> }
+
+<div class="split">
+    <div>
+        <form method="post" id="reviewForm">
+            <section class="card">
+                <h2>審査</h2>
+                <div class="field">
+                    <fieldset style="border:0;padding:0;margin:0" disabled="@(!ed)">
+                        <legend class="label">受入可否 <span class="req">必須</span></legend>
+                        <div class="choice-grid">
+                            @foreach (var d in Enum.GetValues<ReviewDecision>())
+                            {
+                                <label class="choice"><input type="radio" name="Decision" value="@d" checked="@(r.Decision == d)" /> <span>@Labels.Of(d)</span></label>
+                            }
+                        </div>
+                    </fieldset>
+                </div>
+                <div class="inline-fields">
+                    @foreach (var (name, label, val) in new[] { ("ScoreSkill", "専門性・経験", r.ScoreSkill), ("ScoreMotivation", "意欲", r.ScoreMotivation), ("ScoreFit", "職場・業務への適合", r.ScoreFit) })
+                    {
+                        <div class="field">
+                            <label for="@name">@label <span class="req">必須</span></label>
+                            <select id="@name" name="@name" disabled="@(!ed)">
+                                <option value="">選択</option>
+                                @for (var i = 5; i >= 1; i--) { <option value="@i" selected="@(val == i)">@i @(i switch { 5 => "非常に高い", 4 => "高い", 3 => "標準", 2 => "やや低い", _ => "低い" })</option> }
+                            </select>
+                        </div>
+                    }
+                </div>
+                <div class="field">
+                    <label for="Comment">所見（面談での確認事項など）</label>
+                    <textarea id="Comment" name="Comment" data-max="2000" readonly="@(!ed)">@r.Comment</textarea>
+                </div>
+                <div class="field" data-other-for="Decision" data-other-value="Decline" hidden="@(r.Decision != ReviewDecision.Decline)">
+                    <label for="DeclineReason">受入不可の理由 <span class="req">必須</span></label>
+                    <div class="help">65 歳までは希望者全員の継続雇用が法律上の義務です。受入不可の場合、人事部が別部署への割当てを検討します。能力・勤務態度による理由の場合は、具体的な事実を記録してください。</div>
+                    <textarea id="DeclineReason" name="DeclineReason" data-max="2000" readonly="@(!ed)">@r.DeclineReason</textarea>
+                </div>
+            </section>
+
+            @if (c is not null)
+            {
+                <section class="card">
+                    <div class="card-head"><h2>勤務条件の提案</h2><span class="small muted">第 @c.Version 版（@Labels.Of(c.Status)）／ 賃金などは人事部が決定します</span></div>
+                    <div class="form-grid">
+                        <div class="field span-2"><label for="DutiesInitial">業務内容（雇入れ直後）<span class="req">必須</span></label><textarea id="DutiesInitial" name="DutiesInitial" data-max="500" readonly="@(!ed)">@c.DutiesInitial</textarea></div>
+                        <div class="field span-2"><label for="DutiesScope">業務の変更の範囲</label><input id="DutiesScope" name="DutiesScope" value="@c.DutiesScope" maxlength="500" readonly="@(!ed)" /></div>
+                        <div class="field"><label for="Position">役職・呼称</label><input id="Position" name="Position" value="@c.Position" maxlength="60" readonly="@(!ed)" /></div>
+                        <div class="field"><label for="DutySameness">定年前の職務との関係</label>
+                            <select id="DutySameness" name="DutySameness" disabled="@(!ed)">@foreach (var v in Enum.GetValues<DutySameness>()) { <option value="@v" selected="@(c.DutySameness == v)">@Labels.Of(v)</option> }</select></div>
+                        <div class="field"><label for="LocationId">就業場所（拠点）<span class="req">必須</span></label>
+                            <select id="LocationId" name="LocationId" disabled="@(!ed)">@foreach (var l in Model.Locations) { <option value="@l.Id" selected="@(c.LocationId == l.Id)">@l.Name</option> }</select></div>
+                        <div class="field"><label for="WorkplaceInitial">就業場所（表記）</label><input id="WorkplaceInitial" name="WorkplaceInitial" value="@c.WorkplaceInitial" maxlength="200" readonly="@(!ed)" /></div>
+                        <div class="field"><label for="WorkStyle">勤務形態</label>
+                            <select id="WorkStyle" name="WorkStyle" disabled="@(!ed)">@foreach (var v in Enum.GetValues<WorkStyle>()) { <option value="@v" selected="@(c.WorkStyle == v)">@Labels.Of(v)</option> }</select></div>
+                        <div class="field"><label for="DaysPerWeek">週の勤務日数</label><input id="DaysPerWeek" name="DaysPerWeek" type="number" min="1" max="6" value="@c.DaysPerWeek" readonly="@(!ed)" /></div>
+                        <div class="field"><label for="StartTime">始業</label><input id="StartTime" name="StartTime" type="time" value="@c.StartTime" readonly="@(!ed)" /></div>
+                        <div class="field"><label for="EndTime">終業</label><input id="EndTime" name="EndTime" type="time" value="@c.EndTime" readonly="@(!ed)" /></div>
+                        <div class="field"><label for="BreakMinutes">休憩（分）</label><input id="BreakMinutes" name="BreakMinutes" type="number" min="0" max="180" value="@c.BreakMinutes" readonly="@(!ed)" /></div>
+                        <div class="field"><label class="choice" style="margin-top:28px"><input type="checkbox" name="Overtime" value="true" checked="@c.Overtime" disabled="@(!ed)" /> 所定時間外労働あり</label></div>
+                    </div>
+                    <p class="small muted">週 @c.WeeklyHours.ToString("0.##") 時間（1 日 @((c.DailyMinutes / 60m).ToString("0.##")) 時間）</p>
+                </section>
+            }
+            @if (ed)
+            {
+                <div class="btn-row end">
+                    <button class="btn btn-secondary" formaction="?handler=Save">一時保存</button>
+                    <button class="btn btn-primary btn-lg" formaction="?handler=Submit" data-confirm="@(Model.Me.IsDeptApprover ? "審査を承認して人事部へ送ります。よろしいですか？" : "審査を提出し、部署長の承認を依頼します。よろしいですか？")">@(Model.Me.IsDeptApprover ? "承認して人事部へ送る" : "提出して承認を依頼する")</button>
+                </div>
+            }
+        </form>
+
+        @if (Model.CanApprove)
+        {
+            <section class="card" style="margin-top:20px">
+                <h2>部署長の承認</h2>
+                <form method="post">
+                    <div class="field"><label for="comment">コメント（差戻しの場合は必須）</label><textarea id="comment" name="comment" data-max="1000"></textarea></div>
+                    <div class="btn-row">
+                        <button class="btn btn-success" formaction="?handler=Approve" data-confirm="承認して人事部へ送ります。">承認する</button>
+                        <button class="btn btn-danger" formaction="?handler=Return">差し戻す</button>
+                    </div>
+                </form>
+            </section>
+        }
+
+        @if (Model.OnboardingPage is not null)
+        {
+            <section class="card" style="margin-top:20px">
+                <h2>@Model.OnboardingPage.Title</h2>
+                <p class="small muted">@Model.OnboardingPage.Description</p>
+                <form method="post" asp-page-handler="Onboarding" novalidate>
+                    @foreach (var f in Model.OnboardingFields) { <partial name="_FieldInput" model="Model.Input(f)" /> }
+                    <button class="btn btn-primary">保存</button>
+                </form>
+            </section>
+        }
+    </div>
+
+    <div>
+        <section class="card">
+            <h2>応募内容</h2>
+            <dl class="kv" style="grid-template-columns:150px 1fr">
+                <dt>第 1 希望</dt><dd>@(a.FirstPost?.Title ?? "現所属で継続")</dd>
+                <dt>第 2 希望</dt><dd>@(a.SecondPost?.Title ?? "—")</dd>
+                @foreach (var (f, v, acc) in Model.Answers)
+                {
+                    <dt>@f.Label</dt><dd>@(acc.CanRead ? FormValidator.Display(f, v) : FieldPolicy.MaskedText(v ?? ""))</dd>
+                }
+            </dl>
+            <p class="small muted" style="margin-top:8px">健康情報など一部の項目は、人事部の設定により非表示・伏字になっています。</p>
+        </section>
+        @if (Model.PastReviews.Count > 1 || r.Status is ReviewStatus.Approved or ReviewStatus.Submitted)
+        {
+            <section class="card">
+                <h2>審査の記録</h2>
+                @foreach (var pr in Model.PastReviews)
+                {
+                    <div style="border-bottom:1px solid var(--line-2);padding:8px 0" class="small">
+                        <b>第 @pr.Round 回</b> @Ui.Badge(Labels.Of(pr.Status), pr.Status == ReviewStatus.Approved ? "green" : "gray")
+                        @if (pr.Decision is { } d) { @Ui.Badge(Labels.Of(d), d == ReviewDecision.Decline ? "red" : "blue", true) }
+                        <div class="muted">審査 @pr.Reviewer?.DisplayName @Labels.DateTimeText(pr.SubmittedAt)　承認 @pr.Approver?.DisplayName @Labels.DateTimeText(pr.ApprovedAt)</div>
+                        @if (!string.IsNullOrEmpty(pr.ApproverComment)) { <div>部署長: @pr.ApproverComment</div> }
+                    </div>
+                }
+            </section>
+        }
+    </div>
+</div>

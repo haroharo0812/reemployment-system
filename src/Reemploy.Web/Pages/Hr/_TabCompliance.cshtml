@@ -1,0 +1,90 @@
+@model Reemploy.Web.Pages.Hr.ApplicationModel
+@{
+    var a = Model.App;
+    var canRun = a.Status == AppStatus.HrCheck;
+    var latest = Model.Rounds.FirstOrDefault();
+    var isLatest = Model.CheckRound == latest;
+    var pending = Model.Checks.Count(c => c.FinalResult is null);
+    var bad = Model.Checks.Count(c => c.FinalResult is CheckResult.Ng or CheckResult.Warn);
+    var stale = isLatest && Model.Cond is not null && Model.Checks.Count > 0 && (Model.Checks.Any(c => c.ConditionSetId != Model.Cond.Id) || Model.Checks.Max(c => c.CreatedAt) < Model.Cond.UpdatedAt);
+}
+<section class="card">
+    <div class="card-head">
+        <div>
+            <h2>法令・社内規程のチェック</h2>
+            <p class="small muted" style="margin:0">法令 18 項目・社内規程 5 項目を自動判定します。「要確認」「目視確認」は人事担当者が内容を確認して最終判断を付けます。不適合を適合に変える場合は確認内容の記録が必須です。</p>
+        </div>
+        <div class="btn-row">
+            @if (canRun) { <form method="post" asp-page-handler="RunCheck" asp-route-id="@a.Id"><button class="btn btn-primary">@(Model.Rounds.Count == 0 ? "チェックを実行" : "再実行")</button></form> }
+        </div>
+    </div>
+    @if (Model.Rounds.Count > 1)
+    {
+        <div class="chips">@foreach (var r in Model.Rounds) { <a class="chip @(r == Model.CheckRound ? "on" : "")" href="?tab=compliance&v=@r">第 @r 回@(r == latest ? "（最新）" : "")</a> }</div>
+    }
+    @if (Model.Rounds.Count == 0)
+    {
+        <div class="empty">@(canRun ? "まだ実行していません。勤務条件を確認してから「チェックを実行」を押してください。" : "人事確認中になると実行できます。")</div>
+    }
+    else
+    {
+        @if (stale) { <div class="alert alert-warn">チェック実行後に勤務条件が変更されています。再実行してください。</div> }
+        <div class="btn-row" style="margin-bottom:12px">
+            @Ui.Badge($"適合 {Model.Checks.Count(c => c.FinalResult is CheckResult.Ok)}", "green")
+            @Ui.Badge($"対象外 {Model.Checks.Count(c => c.FinalResult is CheckResult.NotApplicable)}", "gray")
+            @Ui.Badge($"未判断 {pending}", pending > 0 ? "blue" : "gray")
+            @Ui.Badge($"要確認・不適合 {bad}", bad > 0 ? "red" : "gray")
+        </div>
+        <div class="table-wrap">
+            <table class="grid">
+                <thead><tr><th class="col-item">項目</th><th>区分</th><th>自動判定</th><th style="min-width:300px">判定内容</th><th>最終判断</th></tr></thead>
+                <tbody>
+                @foreach (var c in Model.Checks)
+                {
+                    <tr>
+                        <td><b>@c.RuleCode</b> @c.Title<div class="small muted">@c.Basis</div></td>
+                        <td class="nowrap">@Labels.Of(c.Category)</td>
+                        <td>@Ui.Check(c.AutoResult)</td>
+                        <td class="small">@c.AutoMessage
+                            @if (!string.IsNullOrEmpty(c.ReviewerComment)) { <div style="margin-top:4px"><b>確認:</b> @c.ReviewerComment <span class="muted">（@Model.Name(c.CheckedById) @Labels.DateTimeText(c.CheckedAt)）</span></div> }
+                        </td>
+                        <td style="min-width:220px">
+                            @Ui.Check(c.FinalResult)
+                            @if (isLatest && canRun)
+                            {
+                                <details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--brand-2)">判断する</summary>
+                                    <form method="post" asp-page-handler="Judge" asp-route-id="@a.Id" style="margin-top:6px">
+                                        <input type="hidden" name="checkId" value="@c.Id" />
+                                        <select name="result" aria-label="最終判断">
+                                            @foreach (var r in new[] { CheckResult.Ok, CheckResult.NotApplicable, CheckResult.Warn, CheckResult.Ng }) { <option value="@r" selected="@(c.FinalResult == r)">@Labels.Of(r)</option> }
+                                        </select>
+                                        <textarea name="comment" placeholder="確認内容（自動判定と異なる判断の場合は必須）" style="min-height:60px;margin-top:6px">@c.ReviewerComment</textarea>
+                                        <button class="btn btn-secondary btn-sm" style="margin-top:6px">記録</button>
+                                    </form>
+                                </details>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+@if (canRun)
+{
+    <div class="split">
+        <section class="card">
+            <h2>人事確認を完了する</h2>
+            <p class="small muted">最新回のすべての項目が「適合」または「対象外」になると完了できます。完了すると勤務条件が確定し、覚書の案が自動で作成されます。</p>
+            <form method="post" asp-page-handler="CompleteCheck" asp-route-id="@a.Id"><button class="btn btn-success btn-lg" disabled="@(Model.Rounds.Count == 0 || pending > 0 || bad > 0 || stale)" data-confirm="人事確認を完了し、覚書の作成に進みます。">確認完了 → 覚書の作成へ</button></form>
+        </section>
+        <section class="card">
+            <h2>受入部署へ差し戻す</h2>
+            <form method="post" asp-page-handler="ReturnDept" asp-route-id="@a.Id">
+                <div class="field"><label for="comment">差戻しの理由</label><textarea id="comment" name="comment" required></textarea></div>
+                <button class="btn btn-danger">差し戻す</button>
+            </form>
+        </section>
+    </div>
+}

@@ -1,0 +1,53 @@
+@page
+@model Reemploy.Web.Pages.Hr.ReportsModel
+@{
+    ViewData["Title"] = "集計・報告";
+    ViewData["Crumbs"] = "人事 ／ 集計・報告";
+    var max = Math.Max(1, Model.ByDept.Select(x => x.Count).DefaultIfEmpty(0).Max());
+}
+<div class="page-head">
+    <div><h1>集計・報告</h1><p class="sub">高年齢者雇用状況等報告（毎年 6 月 1 日時点）の基礎数値と、手続の運用状況です。</p></div>
+    <form method="get" class="btn-row">
+        <label for="Year" class="sr-only">報告年</label>
+        <select id="Year" name="Year" style="width:auto">@for (var y = DateTime.Now.Year + 1; y >= DateTime.Now.Year - 3; y--) { <option value="@y" selected="@(Model.Year == y)">@y 年 6 月 1 日報告</option> }</select>
+        <button class="btn btn-secondary btn-sm">表示</button>
+        <a class="btn btn-secondary btn-sm" href="?handler=Csv&year=@Model.Year">CSV 出力</a>
+    </form>
+</div>
+<section class="card">
+    <h2>定年到達者の継続雇用の状況（@Model.From.ToString("yyyy/MM/dd")〜@Model.To.ToString("yyyy/MM/dd") に定年）</h2>
+    <div class="kpis" style="margin-bottom:0">
+        <div class="kpi"><div class="k-label">定年到達者</div><div class="k-value">@Model.Reached</div></div>
+        <div class="kpi"><div class="k-label">継続雇用者</div><div class="k-value">@Model.Continued</div></div>
+        <div class="kpi"><div class="k-label">継続雇用を希望しなかった者</div><div class="k-value">@Model.NotWished</div><div class="k-note">取下げ・未応募</div></div>
+        <div class="kpi"><div class="k-label">継続雇用されなかった者</div><div class="k-value">@Model.Rejected</div><div class="k-note">解雇・退職事由に該当</div></div>
+        <div class="kpi"><div class="k-label">手続中</div><div class="k-value">@Model.InProgress</div></div>
+    </div>
+    <p class="small muted" style="margin-top:10px">報告書の様式・提出期限は厚生労働省の案内（2026 年は 7 月 15 日まで、電子申請可）に従ってください。この画面は社内データから基礎数値を集計するものです。</p>
+</section>
+<div class="split">
+    <section class="card">
+        <h2>受入部署別の継続雇用者数</h2>
+        <div class="chart-bars">
+            @foreach (var (d, c) in Model.ByDept) { <div class="row" style="grid-template-columns:200px 1fr 40px"><span class="small">@d</span><span class="track"><span style="width:@(c * 100 / max)%"></span></span><span class="right">@c</span></div> }
+        </div>
+    </section>
+    <div>
+        <section class="card">
+            <h2>運用の指標</h2>
+            <dl class="kv" style="grid-template-columns:200px 1fr">
+                <dt>受付〜締結の平均日数</dt><dd>@Model.AvgLeadDays.ToString("0.0") 日</dd>
+                <dt>定年前比の平均（月額）</dt><dd>@Model.AvgRatio.ToString("0.0") %</dd>
+                <dt>覚書への相違の申出</dt><dd>@Model.Disputes 件（受付 @Model.Total 件中）</dd>
+                <dt>再交渉</dt><dd>@Model.Renegotiations 件</dd>
+            </dl>
+        </section>
+        <section class="card">
+            <h2>継続雇用者の年齢・勤務形態</h2>
+            <dl class="kv" style="grid-template-columns:200px 1fr">
+                @foreach (var (l, c) in Model.AgeBands) { <dt>@l</dt><dd>@c 名</dd> }
+                @foreach (var (l, c) in Model.Styles) { <dt>@l</dt><dd>@c 名</dd> }
+            </dl>
+        </section>
+    </div>
+</div>

@@ -1,0 +1,160 @@
+@model Reemploy.Web.Pages.Hr.ApplicationModel
+@{
+    var a = Model.App;
+    var c = Model.Cond;
+    var prev = Model.PrevCond;
+}
+@if (c is null)
+{
+    <div class="card empty">勤務条件はまだ作成されていません。</div>
+    return;
+}
+@{
+    var ed = Model.CanEditCond(c);
+    var hourly = ComplianceEngine.HourlyEquivalent(c);
+    var monthly = ComplianceEngine.MonthlyEquivalent(c);
+    var ratio = Model.Emp.MonthlySalary > 0 ? monthly / Model.Emp.MonthlySalary * 100 : 0;
+    var diff = prev is null ? null : DocumentFactory.Diff(prev, c);
+}
+<div class="version-list">
+    @foreach (var v in Model.Conditions)
+    {
+        <a class="chip @(v.Version == c.Version ? "on" : "")" href="?tab=conditions&v=@v.Version">第 @v.Version 版 <span class="n">@Labels.Of(v.Status)</span></a>
+    }
+</div>
+<div class="split">
+    <div>
+        <form method="post" asp-page-handler="Condition" asp-route-id="@a.Id">
+            <input type="hidden" name="conditionId" value="@c.Id" />
+            <section class="card">
+                <div class="card-head">
+                    <h2>勤務条件 第 @c.Version 版</h2>
+                    <div class="btn-row">@Ui.Badge(Labels.Of(c.Status), c.Status == ConditionStatus.Agreed ? "green" : c.Status == ConditionStatus.Draft ? "amber" : "gray") @Ui.Badge(Labels.Of(c.Origin), "gray", true)</div>
+                </div>
+                @if (!string.IsNullOrEmpty(c.ChangeReason)) { <div class="alert alert-info">この版の作成理由: @c.ChangeReason</div> }
+                @if (!ed) { <div class="alert alert-info">この版は@(c.Status == ConditionStatus.Draft ? "現在の状態では" : "確定・合意済みのため")編集できません。@(c.Status != ConditionStatus.Draft ? "変更するには「再交渉」タブから新しい版を作成してください。" : "")</div> }
+                <fieldset style="border:0;padding:0;margin:0" disabled="@(!ed)">
+                    <h3>契約期間・更新</h3>
+                    <div class="form-grid">
+                        <div class="field"><label for="ContractStart">契約開始日</label><input id="ContractStart" name="ContractStart" type="date" value="@c.ContractStart.ToString("yyyy-MM-dd")" /></div>
+                        <div class="field"><label for="ContractEnd">契約終了日</label><input id="ContractEnd" name="ContractEnd" type="date" value="@c.ContractEnd.ToString("yyyy-MM-dd")" /></div>
+                        <div class="field"><label for="WorkStyle">勤務形態</label><select id="WorkStyle" name="WorkStyle">@foreach (var v in Enum.GetValues<WorkStyle>()) { <option value="@v" selected="@(c.WorkStyle == v)">@Labels.Of(v)</option> }</select></div>
+                        <div class="field"><label class="choice" style="margin-top:28px"><input type="checkbox" name="Renewable" value="true" checked="@c.Renewable" /> 更新する場合がある</label></div>
+                        <div class="field span-2"><label for="RenewalCriteria">更新の判断基準</label><input id="RenewalCriteria" name="RenewalCriteria" value="@c.RenewalCriteria" maxlength="500" /></div>
+                        <div class="field"><label class="choice" style="margin-top:28px"><input type="checkbox" name="HasRenewalCap" value="true" checked="@c.HasRenewalCap" /> 更新上限あり</label></div>
+                        <div class="field"><label for="RenewalCapDetail">更新上限の内容</label><input id="RenewalCapDetail" name="RenewalCapDetail" value="@c.RenewalCapDetail" maxlength="200" /></div>
+                        <div class="field span-2"><label for="RenewalCapExplanation">更新上限を新設・短縮した場合の事前説明（日時・方法）</label><input id="RenewalCapExplanation" name="RenewalCapExplanation" value="@c.RenewalCapExplanation" maxlength="500" /></div>
+                    </div>
+                    <h3>就業場所・業務（雇入れ直後／変更の範囲）</h3>
+                    <div class="form-grid">
+                        <div class="field"><label for="DepartmentId">所属部署</label><select id="DepartmentId" name="DepartmentId">@foreach (var d in Model.Departments) { <option value="@d.Id" selected="@(c.DepartmentId == d.Id)">@d.Name</option> }</select></div>
+                        <div class="field"><label for="LocationId">拠点（最低賃金の判定に使用）</label><select id="LocationId" name="LocationId">@foreach (var l in Model.Locations) { <option value="@l.Id" selected="@(c.LocationId == l.Id)">@l.Name@(l.Prefecture is null ? "（海外）" : $"（{l.Prefecture}）")</option> }</select></div>
+                        <div class="field"><label for="WorkplaceInitial">就業場所（雇入れ直後）</label><input id="WorkplaceInitial" name="WorkplaceInitial" value="@c.WorkplaceInitial" maxlength="200" /></div>
+                        <div class="field"><label for="WorkplaceScope">就業場所（変更の範囲）</label><input id="WorkplaceScope" name="WorkplaceScope" value="@c.WorkplaceScope" maxlength="300" /></div>
+                        <div class="field span-2"><label for="DutiesInitial">業務（雇入れ直後）</label><textarea id="DutiesInitial" name="DutiesInitial" data-max="500" style="min-height:70px">@c.DutiesInitial</textarea></div>
+                        <div class="field"><label for="DutiesScope">業務（変更の範囲）</label><input id="DutiesScope" name="DutiesScope" value="@c.DutiesScope" maxlength="500" /></div>
+                        <div class="field"><label for="Position">役職・呼称</label><input id="Position" name="Position" value="@c.Position" maxlength="60" /></div>
+                        <div class="field"><label for="DutySameness">定年前の職務との関係</label><select id="DutySameness" name="DutySameness">@foreach (var v in Enum.GetValues<DutySameness>()) { <option value="@v" selected="@(c.DutySameness == v)">@Labels.Of(v)</option> }</select></div>
+                    </div>
+                    <h3>労働時間・休日</h3>
+                    <div class="form-grid">
+                        <div class="field"><label for="StartTime">始業</label><input id="StartTime" name="StartTime" type="time" value="@c.StartTime" /></div>
+                        <div class="field"><label for="EndTime">終業</label><input id="EndTime" name="EndTime" type="time" value="@c.EndTime" /></div>
+                        <div class="field"><label for="BreakMinutes">休憩（分）</label><input id="BreakMinutes" name="BreakMinutes" type="number" value="@c.BreakMinutes" /></div>
+                        <div class="field"><label for="DaysPerWeek">週所定日数</label><input id="DaysPerWeek" name="DaysPerWeek" type="number" min="1" max="6" value="@c.DaysPerWeek" /></div>
+                        <div class="field span-2"><label for="Holidays">休日</label><input id="Holidays" name="Holidays" value="@c.Holidays" maxlength="200" /></div>
+                        <div class="field"><label class="choice"><input type="checkbox" name="Overtime" value="true" checked="@c.Overtime" /> 所定時間外労働あり</label></div>
+                        <div class="field"><label class="choice"><input type="checkbox" name="AnnualLeaveContinued" value="true" checked="@c.AnnualLeaveContinued" /> 年休の勤続年数を通算</label></div>
+                    </div>
+                    <h3>賃金</h3>
+                    <div class="form-grid">
+                        <div class="field"><label for="WageType">賃金形態</label><select id="WageType" name="WageType">@foreach (var v in Enum.GetValues<WageType>()) { <option value="@v" selected="@(c.WageType == v)">@Labels.Of(v)</option> }</select></div>
+                        <div class="field"><label for="BaseWage">基本賃金（円）</label><input id="BaseWage" name="BaseWage" type="number" min="0" value="@c.BaseWage.ToString("0")" /></div>
+                        <div class="field"><label for="Allowances">諸手当</label><input id="Allowances" name="Allowances" value="@c.Allowances" maxlength="300" /></div>
+                        <div class="field"><label for="PayDay">締日・支払日</label><input id="PayDay" name="PayDay" value="@c.PayDay" maxlength="100" /></div>
+                        <div class="field"><label for="Bonus">賞与</label><input id="Bonus" name="Bonus" value="@c.Bonus" maxlength="300" /></div>
+                        <div class="field"><label for="RetirementAllowance">退職金</label><input id="RetirementAllowance" name="RetirementAllowance" value="@c.RetirementAllowance" maxlength="300" /></div>
+                    </div>
+                    <div class="label">賃金項目ごとの比較（定年前 → 再雇用後・性質と目的・差の理由）</div>
+                    <p class="small muted" style="margin:0 0 6px">「基本給」の再雇用後の額は、基本賃金（時給・日給は所定時間で月額換算）から自動計算します。手当・賞与（月割）などは行を追加して入力します。</p>
+                    <div class="table-wrap" style="margin-bottom:16px"><table class="grid">
+                        <thead><tr><th>項目</th><th class="num">定年前</th><th class="num">再雇用後</th><th>性質・目的</th><th>相違の理由</th></tr></thead>
+                        <tbody>
+                        @{ var rows = c.WageItems.OrderBy(w => w.SortOrder).ToList(); while (ed && rows.Count < c.WageItems.Count + 2) rows.Add(new WageItem()); }
+                        @foreach (var w in rows)
+                        {
+                            <tr>
+                                <td><input name="w_name" value="@w.Name" aria-label="項目名" style="min-width:110px" /></td>
+                                <td><input name="w_before" type="number" value="@(w.Name == "" ? "" : w.BeforeAmount.ToString("0"))" aria-label="定年前" style="min-width:100px" /></td>
+                                <td><input name="w_after" type="number" value="@(w.Name == "" ? "" : w.AfterAmount.ToString("0"))" aria-label="再雇用後" style="min-width:100px" readonly="@(w.Name == "基本給")" title="@(w.Name == "基本給" ? "基本賃金の月額換算から自動計算します" : "")" /></td>
+                                <td><input name="w_purpose" value="@w.Purpose" aria-label="性質・目的" style="min-width:160px" /></td>
+                                <td><input name="w_reason" value="@w.DifferenceReason" aria-label="相違の理由" style="min-width:200px" /></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table></div>
+                    <div class="field"><label for="TreatmentDifferenceReason">待遇差の総合的な理由（労使協議の経緯を含む）</label><textarea id="TreatmentDifferenceReason" name="TreatmentDifferenceReason" data-max="2000">@c.TreatmentDifferenceReason</textarea></div>
+                    <h3>社会保険・明示事項</h3>
+                    <div class="form-grid">
+                        <div class="field"><label for="SocialInsurance">健康保険・厚生年金</label><select id="SocialInsurance" name="SocialInsurance"><option value="Enrolled" selected="@(c.SocialInsurance == SocialInsurance.Enrolled)">加入</option><option value="NotEnrolled" selected="@(c.SocialInsurance == SocialInsurance.NotEnrolled)">加入しない</option></select></div>
+                        <div class="field"><label class="choice" style="margin-top:28px"><input type="checkbox" name="EmploymentInsurance" value="true" checked="@c.EmploymentInsurance" /> 雇用保険に加入</label></div>
+                        <div class="field"><label class="choice"><input type="checkbox" name="SameDayReacquisition" value="true" checked="@c.SameDayReacquisition" /> 同日得喪を行う</label></div>
+                        <div class="field"><label class="choice"><input type="checkbox" name="SpecialMeasureApplied" value="true" checked="@c.SpecialMeasureApplied" /> 第二種計画認定の特例を適用</label></div>
+                        <div class="field span-2"><label class="choice"><input type="checkbox" name="ExplanationRightNotified" value="true" checked="@c.ExplanationRightNotified" /> 待遇差の説明を求めることができる旨を明示する（2026-10-01 施行）</label></div>
+                        <div class="field"><label for="Over65Measure">65 歳超の就業確保措置</label><input id="Over65Measure" name="Over65Measure" value="@c.Over65Measure" maxlength="100" placeholder="例: 継続雇用制度（70 歳まで）" /></div>
+                        <div class="field"><label for="PensionMonthly">試算用: 年金の基本月額（円）</label><input id="PensionMonthly" name="PensionMonthly" type="number" value="@c.PensionMonthly?.ToString("0")" /></div>
+                        <div class="field span-2"><label for="OtherTerms">その他の条件</label><textarea id="OtherTerms" name="OtherTerms" data-max="1000" style="min-height:70px">@c.OtherTerms</textarea></div>
+                    </div>
+                </fieldset>
+                @if (ed) { <div class="btn-row end"><button class="btn btn-primary btn-lg">勤務条件を保存</button></div> }
+            </section>
+        </form>
+    </div>
+    <div>
+        <section class="card">
+            <h2>試算</h2>
+            <dl class="kv" style="grid-template-columns:160px 1fr">
+                <dt>週所定労働時間</dt><dd>@c.WeeklyHours.ToString("0.##") 時間</dd>
+                <dt>時間額換算</dt><dd>@hourly.ToString("#,0.##") 円</dd>
+                <dt>月額換算</dt><dd>@monthly.ToString("#,0") 円</dd>
+                <dt>定年前比</dt><dd>@ratio.ToString("0.0") %</dd>
+                @if (c.Location?.Prefecture is { } pref)
+                {
+                    <dt>最低賃金</dt><dd>@pref（開始日時点の額で判定）</dd>
+                }
+            </dl>
+        </section>
+        @if (diff is not null)
+        {
+            <section class="card">
+                <h2>第 @prev!.Version 版からの変更点</h2>
+                <div class="table-wrap"><table class="grid">
+                    <thead><tr><th>項目</th><th>変更前</th><th>変更後</th></tr></thead>
+                    <tbody>@foreach (var (item, b, af) in diff) { <tr><td>@item</td><td class="diff-old small">@b</td><td class="diff-new small">@af</td></tr> }</tbody>
+                </table></div>
+            </section>
+        }
+        <section class="card">
+            <h2>説明・交渉の記録</h2>
+            <p class="small muted">待遇差の説明、更新上限の説明、条件交渉の経緯などを残します（名古屋自動車学校事件の最高裁判決は、労使交渉の経緯の考慮を求めています）。</p>
+            @foreach (var x in Model.Explanations)
+            {
+                <div style="border-bottom:1px solid var(--line-2);padding:8px 0" class="small">
+                    <b>@x.Kind</b>　@Labels.DateTimeText(x.HeldAt)　@x.Method <span class="muted">（記録 @x.RecordedBy?.DisplayName）</span>
+                    @if (!string.IsNullOrEmpty(x.Materials)) { <div class="muted">資料: @x.Materials</div> }
+                    <div>@x.Content</div>
+                </div>
+            }
+            <details class="box" style="margin-top:10px"><summary>記録を追加</summary>
+                <form method="post" asp-page-handler="Explanation" asp-route-id="@a.Id">
+                    <div class="field"><label for="kind">種別</label><select id="kind" name="kind"><option>待遇差の説明</option><option>労働条件の説明</option><option>更新上限の説明</option><option>条件交渉の経緯</option><option>年金・給付の案内</option><option>その他</option></select></div>
+                    <div class="field"><label for="heldAt">日時</label><input id="heldAt" name="heldAt" type="datetime-local" value="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" /></div>
+                    <div class="field"><label for="method">方法</label><select id="method" name="method"><option>資料を用いた口頭説明（対面）</option><option>資料を用いた口頭説明（オンライン面談）</option><option>説明事項を記載した資料の交付</option><option>電話</option><option>チャット</option></select></div>
+                    <div class="field"><label for="materials">使用した資料</label><input id="materials" name="materials" maxlength="200" /></div>
+                    <div class="field"><label for="content">内容</label><textarea id="content" name="content" required></textarea></div>
+                    <button class="btn btn-secondary">追加する</button>
+                </form>
+            </details>
+        </section>
+    </div>
+</div>

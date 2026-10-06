@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Reemploy.Core/Reemploy.Core.csproj" />
+    <Project Path="src/Reemploy.Web/Reemploy.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Reemploy.Tests/Reemploy.Tests.csproj" />
+  </Folder>
+</Solution>

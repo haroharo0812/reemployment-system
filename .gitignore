@@ -1,0 +1,8 @@
+bin/
+obj/
+src/Reemploy.Web/App_Data/
+*.user
+.vs/
+TestResults/
+publish/
+logs/

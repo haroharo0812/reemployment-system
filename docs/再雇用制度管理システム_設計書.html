@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>再雇用制度管理システム 設計書</title>
+<style>
+:root{--ink:#1a2332;--muted:#5d6879;--line:#dfe4ec;--bg:#f6f7f9;--brand:#1d3461;--brand2:#2b56a3;--soft:#e8eef9;--accent:#b9853a;--accent-soft:#f8f0e3;--green:#1d7a46;--red:#b42828;--amber:#9a6410}
+*{box-sizing:border-box}
+body{margin:0;font-family:"BIZ UDPGothic","Yu Gothic UI","Hiragino Sans","Meiryo",sans-serif;color:var(--ink);background:var(--bg);line-height:1.8;font-size:15px}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 24px 80px}
+header.cover{background:linear-gradient(135deg,#14264a,#2b56a3);color:#fff;border-radius:18px;padding:40px 44px;margin-bottom:28px}
+header.cover h1{margin:0 0 8px;font-size:1.9rem;letter-spacing:.06em}
+header.cover p{margin:0;color:#dbe4f5}
+nav.toc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 24px;margin-bottom:28px}
+nav.toc ol{margin:0;padding-left:22px;columns:2;column-gap:32px}
+nav.toc a{color:var(--brand2);text-decoration:none}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:26px 30px;margin-bottom:22px}
+h2{margin:0 0 14px;font-size:1.3rem;color:var(--brand);border-bottom:2px solid var(--soft);padding-bottom:8px}
+h3{font-size:1.05rem;margin:20px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:.88rem;margin:10px 0 16px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f3f6fb;white-space:nowrap}
+code,.mono{font-family:Consolas,monospace;font-size:.85em;background:#f3f6fb;padding:1px 5px;border-radius:4px}
+.note{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.ok{color:var(--green);font-weight:700}.ng{color:var(--red);font-weight:700}.warn{color:var(--amber);font-weight:700}
+.tag{display:inline-block;padding:0 8px;border-radius:999px;background:var(--soft);color:var(--brand);font-size:.78rem;font-weight:700;margin-right:4px}
+.diagram{overflow-x:auto;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fbfcfe}
+ul{padding-left:22px}
+a{color:var(--brand2)}
+@media print{body{background:#fff}section{break-inside:avoid;border:0;padding:0 0 12px}nav.toc{display:none}header.cover{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media (max-width:720px){nav.toc ol{columns:1}.wrap{padding:16px}section{padding:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="cover">
+  <h1>再雇用制度管理システム 設計書</h1>
+  <p>応募 → 受入部署の審査 → 人事の法令・規程確認 → 覚書（合意事項確認）→ 契約書類の発行 → 再交渉、までを一つのワークフローで扱う Web システム</p>
+  <p style="margin-top:10px;font-size:.85rem">作成日 2026-10-06 ／ 調査基準日 2026-10-06 ／ ASP.NET Core 10 + SQL Server（専用 LocalDB インスタンス <span class="mono" style="background:rgba(255,255,255,.15);color:#fff">(localdb)\Reemploy</span>）</p>
+</header>
+
+<nav class="toc" aria-label="目次">
+<ol>
+  <li><a href="#req">要件と対応箇所</a></li>
+  <li><a href="#research">設計前の調査結果（法令・制度・動向）</a></li>
+  <li><a href="#arch">全体構成</a></li>
+  <li><a href="#flow">ワークフローと状態</a></li>
+  <li><a href="#screens">画面一覧</a></li>
+  <li><a href="#perm">権限と秘匿の設計</a></li>
+  <li><a href="#check">法令・社内規程チェック（23 項目）</a></li>
+  <li><a href="#deadline">期限の自動設定</a></li>
+  <li><a href="#auto">自動機能（通知・催促・データ連携）</a></li>
+  <li><a href="#record">記録・版管理・改ざん検知</a></li>
+  <li><a href="#data">データモデル</a></li>
+  <li><a href="#ops">起動・運用・デモアカウント</a></li>
+  <li><a href="#test">テスト</a></li>
+  <li><a href="#limits">未対応・確認が必要な事項</a></li>
+</ol>
+</nav>
+
+<section id="req">
+<h2>1. 要件と対応箇所</h2>
+<h3>主要件</h3>
+<table>
+<tr><th style="width:34%">要件</th><th>対応内容</th><th style="width:20%">主な画面</th></tr>
+<tr><td>① 日本の上場大企業（全国拠点・一部海外拠点、日本法人）</td><td>拠点マスタに都道府県（最低賃金の判定）と海外フラグ（現地法令・越境移転の目視確認）を持つ。部署は階層、受入部署の可否を設定。社員マスタは人事システムから CSV／API で取り込む。</td><td>アカウント・組織、社員・定年予定者</td></tr>
+<tr><td>② 再雇用応募者用ページから申請</td><td>案内ページ（制度説明・流れ・受入ポスト・FAQ）と、ステップ形式の応募フォーム（自動保存・入力チェック・確認画面）。社員マスタ取込時に招待リンクを発行。</td><td>/、/Apply</td></tr>
+<tr><td>③ 受入側部署で審査</td><td>部署担当者が審査（受入可否・3 観点の評価・所見）と勤務条件の案（業務・場所・時間）を入力 → 部署長が承認／差戻し。受入不可は理由必須。</td><td>/Dept、/Dept/Review</td></tr>
+<tr><td>④ 人事部で法令・社内規程の確認</td><td>法令 18 項目・社内規程 5 項目を自動判定し、人事担当者が最終判断を付ける。不適合を適合に変えるには確認内容の記録が必須。条件を変えたら再実行が必要。</td><td>申請詳細 › 法令・規程チェック</td></tr>
+<tr><td>⑤ 人事部と応募者で認識の相違がないか覚書</td><td>確定した勤務条件から覚書（条項ごと）を自動作成 → 人事が文面を調整して送付 → 本人が条項ごとに「相違なし／相違あり（内容）」で回答。送付時の内容の指紋（SHA-256）と回答日時・IP を記録。</td><td>申請詳細 › 覚書、/My/Memorandum</td></tr>
+<tr><td>⑥ 契約書等の書類一式を発行</td><td>再雇用決定通知書、労働条件通知書 兼 雇用契約書、覚書、待遇に関する説明書、無期転換特例の説明書（再交渉時は労働条件変更合意書）を発行。画面表示・印刷（PDF 保存）・Word 形式。本人の受領確認で契約締結。</td><td>申請詳細 › 書類、/Documents/View</td></tr>
+</table>
+<h3>補助要件</h3>
+<table>
+<tr><th style="width:34%">要件</th><th>対応内容</th></tr>
+<tr><td>システム内チャット（連絡担当者間以外は秘匿）</td><td>申請ごとにスレッド。参加者以外には、人事管理者であっても本文もスレッドの存在も見せない（404）。受付時に「本人⇔人事担当」「受入部署⇔人事担当（本人非公開）」を自動作成。参加者の追加・除外は人事が行い、除外された人は過去の発言も見られない。通知メールには本文を載せない。添付ファイル（PDF・画像・Office、5MB まで）。</td></tr>
+<tr><td>申請ページの最低限のチェック（必須指定の設定）</td><td>項目ごとに必須・最小/最大文字数・数値範囲・入力形式（正規表現）とエラー文言を設定。画面（ステップ移動時）とサーバーの両方で検証。</td></tr>
+<tr><td>プルダウン等の選択肢とフリー入力の両方</td><td>項目の種類はプルダウン・ラジオ・複数選択・チェック・同意・1 行／複数行テキスト・日付・数値・メール・電話。選択式には「その他＋自由記述」を付けられる。</td></tr>
+<tr><td>「申請ページ」と「確認事項の汎用ページ」、項目ごと・アカウントごとの表示設定</td><td>汎用ページを自由に追加（入力する役割・表示開始の状態を指定）。項目の権限は「非表示／伏字／閲覧／編集」の 4 段階を役割ごとに既定し、アカウント別に上書き。さらに「CSV 出力してよいか」「変更履歴で値を見てよいか」も個別に設定。汎用ページ自体の表示もアカウント別に設定。マトリクス画面で一括編集。</td></tr>
+<tr><td>合意後の条件変更・再交渉と記録</td><td>勤務条件は版管理（作成中→確認済→合意済→旧版）。再交渉は本人・人事のどちらからでも開始でき、理由・区分・経緯・結果を記録。新しい版は法令チェックからやり直し、版の差分を画面と「労働条件変更合意書」に出力。取りやめた場合も経緯を残す。</td></tr>
+<tr><td>管理画面は「人事用」「受入部署用」「再雇用確認ページ」</td><td>人事用（/Hr）、受入部署用（/Dept）、応募者の再雇用確認ページ（/My）を分離。</td></tr>
+<tr><td>人事用は一覧でのステータス確認からドリルダウン</td><td>ダッシュボード（工程ごとの件数・期限超過・未応募者）→ 申請一覧（状態チップ・期限・部署・担当・定年月で絞り込み、並べ替え）→ 申請詳細 12 タブ（概要・申請内容・確認事項・部署審査・勤務条件・法令チェック・覚書・書類・再交渉・期限・チャット・変更履歴）。</td></tr>
+<tr><td>期限管理（受付時にシステムが自動設定）</td><td>提出した瞬間に 5 工程の期限を期限ルールで一括設定（営業日計算・祝日自動計算・会社休日）。定年退職日までに収まらなければ比率で圧縮。手動変更は理由必須。</td></tr>
+<tr><td>応募ページはプロフェッショナルかつデザイン性</td><td>紺と金を基調にした案内ページ・ステップ形式フォーム。UD フォント（BIZ UDPゴシック）優先、操作対象 44px 以上、スマートフォン幅で横スクロールなし。</td></tr>
+<tr><td>全体的に分かりやすい画面</td><td>各画面の冒頭に「次にやること」、状態はバッジ（色＋文言）、期限は「あと N 日／N 日超過」、進み具合はステッパーで表示。</td></tr>
+<tr><td>人事向けの自動機能（通知・既定文の催促・データ連携）</td><td>状態変化ごとの画面通知とメール、期限前の催促・期限超過のエスカレーション（ルールで設定・再送間隔）、一覧から選んで既定文で一括催促、既定文の編集とプレビュー、REST API・Webhook（HMAC 署名・再送）・CSV 入出力。</td></tr>
+</table>
+</section>
+
+<section id="research">
+<h2>2. 設計前の調査結果（2026-10-06 時点）</h2>
+<p>一次情報（厚生労働省・日本年金機構・個人情報保護委員会・デジタル庁など）で確認し、システムの判定ロジック・既定値・書類の記載に反映した。<b>依頼時に想定していた前提と違っていた 3 点</b>（在職老齢年金の基準額、社会保険の賃金要件撤廃、パートタイム・有期雇用労働法の改正）も反映している。</p>
+<h3>法令・制度</h3>
+<table>
+<tr><th style="width:26%">項目</th><th>確認した内容</th><th style="width:22%">システムへの反映</th></tr>
+<tr><td>高年齢者雇用安定法（65 歳までの雇用確保）</td><td>継続雇用の対象者を労使協定の基準で限定できる経過措置は 2025-03-31 で終了。以後は希望者全員が対象。70 歳までの就業確保は努力義務（5 つの措置）。<br><a href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/koyou/koureisha/topics/tp120903-1.html" target="_blank" rel="noopener">厚生労働省</a></td><td>L01（受入不可は理由必須・人事の目視確認、65 歳未満の見送りは理由 20 字以上）、L15、P01</td></tr>
+<tr><td>労働条件明示ルール（2024-04 改正）</td><td>締結・更新ごとに就業場所・業務の「変更の範囲」、更新上限の有無と内容を明示。上限の新設・短縮は事前に理由を説明。<br><a href="https://www.mhlw.go.jp/content/11200000/001298245.pdf" target="_blank" rel="noopener">厚生労働省</a></td><td>L03〜L05、勤務条件に「直後／変更の範囲」「更新上限」「事前説明」の欄</td></tr>
+<tr><td>契約期間の上限</td><td>満 60 歳以上は 1 回 5 年まで（労基法 14 条）。<br><a href="https://www.mhlw.go.jp/bunya/roudoukijun/faq_kijyunhou_6.html" target="_blank" rel="noopener">厚生労働省</a></td><td>L02</td></tr>
+<tr><td>第二種計画認定（無期転換の特例）</td><td>認定を受ければ定年後の継続雇用期間は無期転換申込権が発生しない。その旨を書面で明示。<br><a href="https://www.mhlw.go.jp/file/06-Seisakujouhou-11200000-Roudoukijunkyoku/0000185322.pdf" target="_blank" rel="noopener">厚生労働省</a></td><td>L06、会社設定（認定の有無・番号）、「無期転換ルールの特例に関する説明書」</td></tr>
+<tr><td>パートタイム・有期雇用労働法（同一労働同一賃金）</td><td>14 条 2 項で求めがあれば待遇差を説明。<b>2026-10-01 施行の改正</b>で、雇入れ時に「説明を求めることができる旨」の明示が加わった。<br><a href="https://www.mhlw.go.jp/web_magazine/column/20260803.html" target="_blank" rel="noopener">厚生労働省</a></td><td>L07、労働条件通知書の記載、説明記録</td></tr>
+<tr><td>判例（長澤運輸 H30.6.1／名古屋自動車学校 R5.7.20）</td><td>賃金項目ごとに趣旨を見て判断。基本給・賞与も性質・目的の検討と労使交渉の経緯を考慮。<br><a href="https://www.mhlw.go.jp/content/11901000/001490527.pdf" target="_blank" rel="noopener">厚生労働省 部会資料</a></td><td>L08、賃金項目ごとの比較表（性質・目的・差の理由）、交渉経緯の記録、「待遇に関する説明書」</td></tr>
+<tr><td>地域別最低賃金</td><td>令和 7 年度・令和 8 年度（2026-10〜12 に順次発効）の全 47 都道府県の額と発効日を取得。<br><a href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/" target="_blank" rel="noopener">厚生労働省 全国一覧</a></td><td>L09（開始日時点の額で判定、期間中の改定で下回るなら要確認）、94 件を初期登録</td></tr>
+<tr><td>社会保険の適用拡大</td><td>短時間労働者の<b>賃金要件（月 8.8 万円）は 2026-10-01 に撤廃</b>。要件は週 20 時間以上・企業規模（51 人以上、段階的に撤廃予定）・学生でないこと。<br><a href="https://www.nenkin.go.jp/oshirase/taisetu/jigyosho/2026/202610/100104.html" target="_blank" rel="noopener">日本年金機構</a></td><td>L10（賃金要件を判定に使わない、企業規模は設定値）</td></tr>
+<tr><td>同日得喪</td><td>60 歳以上の退職後継続再雇用は資格喪失・取得を同日で届け出られる。添付書類あり。<br><a href="https://www.nenkin.go.jp/shinsei/kounen/tekiyo/hihokensha/keizokusaikoyou.html" target="_blank" rel="noopener">日本年金機構</a></td><td>L11、入社手続チェック（汎用ページ）</td></tr>
+<tr><td>年次有給休暇</td><td>定年後の嘱託再雇用でも勤続年数は通算（昭和 63 年基発 150 号）。<br><a href="https://www.startup-roudou.mhlw.go.jp/qa/zigyonushi/yukyu/q8.html" target="_blank" rel="noopener">厚生労働省</a></td><td>L12</td></tr>
+<tr><td>高年齢雇用継続給付</td><td>2025-04-01 以降に 60 歳到達の人は支給率上限 10%（75% 未満への低下が条件）。廃止時期を定めた法改正は<b>未確認</b>。<br><a href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000160564_00043.html" target="_blank" rel="noopener">厚生労働省</a></td><td>L17（参考表示、率は設定値）</td></tr>
+<tr><td>在職老齢年金</td><td>2026-04-01 から支給停止調整額は<b>月 65 万円</b>（法定 62 万円は 2025 年度価格）。<br><a href="https://www.nenkin.go.jp/tokusetsu/zairoukaisei.html" target="_blank" rel="noopener">日本年金機構</a></td><td>L18（試算、基準額は設定値）</td></tr>
+<tr><td>労働条件通知書の電子交付・書類保存</td><td>電子交付は本人が希望し出力可能な場合のみ。雇入れ書類は 5 年（当分 3 年）保存、完結日起算。<br><a href="https://www.mhlw.go.jp/content/000481172.pdf" target="_blank" rel="noopener">厚生労働省</a></td><td>L13、応募時の電子交付希望と日時記録、受領確認、保存期限（契約満了日＋設定年数）</td></tr>
+<tr><td>健康情報・海外拠点</td><td>心身の状態の情報は取扱規程に沿って利用。外国にある第三者への提供は本人同意等（個人情報保護法 28 条）。<br><a href="https://www.mhlw.go.jp/content/000922318.pdf" target="_blank" rel="noopener">厚生労働省 指針</a>／<a href="https://www.ppc.go.jp/personalinfo/legal/guidelines_offshore/" target="_blank" rel="noopener">個人情報保護委員会</a></td><td>L14・L16、要配慮項目の閲覧ログ・既定で出力不可・伏字設定</td></tr>
+<tr><td>高年齢者雇用状況等報告</td><td>毎年 6 月 1 日時点の状況を報告（2026 年は 7 月 15 日まで）。<br><a href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/koyou/koureisha/index_00001.html" target="_blank" rel="noopener">厚生労働省</a></td><td>集計・報告画面（基礎数値と CSV）</td></tr>
+</table>
+<h3>システム設計の動向</h3>
+<ul>
+<li><b>アクセス制御・監査</b>: デジタル庁のゼロトラスト参照アーキテクチャ（操作ごとの認可・アクセスの監視）を踏まえ、項目単位の権限、全変更・閲覧の監査ログ、ハッシュ連鎖による改ざん検知を採用。<a href="https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/5efa5c3b/20220630_resources_standard_guidelines_guidelines_04.pdf" target="_blank" rel="noopener">デジタル庁 DS-210</a></li>
+<li><b>アクセシビリティ</b>: WCAG 2.2（フォーカスの可視化、操作対象の大きさ、同じ内容の再入力を求めない＝自動保存と確認画面）。<a href="https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/" target="_blank" rel="noopener">W3C</a></li>
+<li><b>電子契約・HRIS 連携</b>: 電子契約サービスや人事システムは API・Webhook 連携が主流。本システムは REST API（API キー）、署名付き Webhook、CSV 入出力を備え、外部サービスとつなげる形にした（特定サービスとの接続設定は未実装）。<a href="https://help.cloudsign.jp/ja/articles/2681259" target="_blank" rel="noopener">クラウドサイン Web API</a></li>
+<li><b>人的資本の可視化</b>: シニア活用の指標を集計できるよう、受付〜締結の日数・定年前比・相違率・再交渉件数を集計。<a href="https://www.cas.go.jp/jp/seisaku/nipponseichosenryaku/hizaimu/pdf/2026/shishin.pdf" target="_blank" rel="noopener">内閣官房 人的資本可視化指針（改訂版）</a></li>
+</ul>
+<div class="note">制度値（最低賃金、在職老齢年金の基準額、給付率、企業規模要件、施行日など）はすべて「規程・制度値」画面で改定できる。法改正のたびにプログラムを直す必要はない。</div>
+</section>
+
+<section id="arch">
+<h2>3. 全体構成</h2>
+<div class="diagram">
+<svg viewBox="0 0 960 330" width="100%" role="img" aria-label="システム構成図">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5d6879"/></marker></defs>
+<g font-family="sans-serif" font-size="13">
+<rect x="10" y="20" width="180" height="64" rx="10" fill="#f8f0e3" stroke="#b9853a"/><text x="100" y="47" text-anchor="middle" font-weight="700">応募者（定年予定者）</text><text x="100" y="67" text-anchor="middle" fill="#5d6879">/Apply ・ /My</text>
+<rect x="10" y="110" width="180" height="64" rx="10" fill="#e8eef9" stroke="#2b56a3"/><text x="100" y="137" text-anchor="middle" font-weight="700">受入部署</text><text x="100" y="157" text-anchor="middle" fill="#5d6879">/Dept</text>
+<rect x="10" y="200" width="180" height="64" rx="10" fill="#e8eef9" stroke="#2b56a3"/><text x="100" y="227" text-anchor="middle" font-weight="700">人事部</text><text x="100" y="247" text-anchor="middle" fill="#5d6879">/Hr ・ /Hr/Admin</text>
+<rect x="270" y="20" width="400" height="290" rx="14" fill="#fff" stroke="#1d3461" stroke-width="2"/>
+<text x="470" y="46" text-anchor="middle" font-weight="700" fill="#1d3461">Reemploy.Web（ASP.NET Core 10 Razor Pages）</text>
+<rect x="290" y="62" width="170" height="40" rx="8" fill="#f3f6fb" stroke="#dfe4ec"/><text x="375" y="87" text-anchor="middle">Cookie 認証・役割</text>
+<rect x="480" y="62" width="170" height="40" rx="8" fill="#f3f6fb" stroke="#dfe4ec"/><text x="565" y="87" text-anchor="middle">CSP・CSRF・回数制限</text>
+<rect x="290" y="112" width="360" height="118" rx="10" fill="#fbfcfe" stroke="#2b56a3"/>
+<text x="470" y="134" text-anchor="middle" font-weight="700" fill="#2b56a3">Reemploy.Core</text>
+<text x="300" y="156">Workflow（状態遷移・通知）／ ComplianceEngine（23 項目）</text>
+<text x="300" y="176">DeadlineService・BusinessCalendar ／ FieldPolicy・FormValidator</text>
+<text x="300" y="196">ChatService ／ Documents（HTML・DOCX）／ Integration（CSV）</text>
+<text x="300" y="216">AppDbContext（変更をすべて監査ログへ・ハッシュ連鎖）</text>
+<rect x="290" y="242" width="170" height="52" rx="8" fill="#f3f6fb" stroke="#dfe4ec"/><text x="375" y="264" text-anchor="middle">AutomationWorker</text><text x="375" y="282" text-anchor="middle" fill="#5d6879" font-size="11">催促・メール・Webhook</text>
+<rect x="480" y="242" width="170" height="52" rx="8" fill="#f3f6fb" stroke="#dfe4ec"/><text x="565" y="264" text-anchor="middle">REST API /api/v1</text><text x="565" y="282" text-anchor="middle" fill="#5d6879" font-size="11">X-Api-Key</text>
+<rect x="740" y="40" width="200" height="70" rx="10" fill="#fff" stroke="#1d7a46"/><text x="840" y="68" text-anchor="middle" font-weight="700">SQL Server</text><text x="840" y="88" text-anchor="middle" fill="#5d6879" font-size="12">(localdb)\Reemploy</text>
+<rect x="740" y="135" width="200" height="56" rx="10" fill="#fff" stroke="#9a6410"/><text x="840" y="160" text-anchor="middle">メール（SMTP／.eml）</text><text x="840" y="178" text-anchor="middle" fill="#5d6879" font-size="12">既定文で送信</text>
+<rect x="740" y="215" width="200" height="80" rx="10" fill="#fff" stroke="#5b44a8"/><text x="840" y="240" text-anchor="middle">人事・給与システム</text><text x="840" y="258" text-anchor="middle">電子契約サービス</text><text x="840" y="278" text-anchor="middle" fill="#5d6879" font-size="12">API・Webhook・CSV</text>
+<line x1="190" y1="52" x2="268" y2="80" stroke="#5d6879" marker-end="url(#ar)"/><line x1="190" y1="142" x2="268" y2="142" stroke="#5d6879" marker-end="url(#ar)"/><line x1="190" y1="232" x2="268" y2="200" stroke="#5d6879" marker-end="url(#ar)"/>
+<line x1="670" y1="110" x2="738" y2="80" stroke="#5d6879" marker-end="url(#ar)"/><line x1="660" y1="268" x2="738" y2="175" stroke="#5d6879" marker-end="url(#ar)"/><line x1="660" y1="268" x2="738" y2="255" stroke="#5d6879" marker-end="url(#ar)"/>
+</g></svg>
+</div>
+<table>
+<tr><th>区分</th><th>内容</th></tr>
+<tr><td>実行環境</td><td>.NET 10 / ASP.NET Core Razor Pages（サーバー描画、JavaScript はフォームの補助のみ・外部 CDN なし）</td></tr>
+<tr><td>データベース</td><td>SQL Server（EF Core 10、マイグレーション）。既存インスタンスを使わず専用 LocalDB インスタンス <code>(localdb)\Reemploy</code> の <code>ReemployDb</code></td></tr>
+<tr><td>外部パッケージ</td><td>EF Core SqlServer / Design のみ。DOCX 出力・CSV・祝日計算・PBKDF2 は標準ライブラリで実装</td></tr>
+<tr><td>セキュリティ</td><td>Cookie 認証（HttpOnly・SameSite=Lax・60 分）、パスワード PBKDF2-SHA256 21 万回、5 回失敗で 15 分ロック、ログイン送信の回数制限、CSRF トークン、CSP（インラインスクリプト禁止）、X-Frame-Options、権限外の申請・書類・スレッドは 404 で存在を伏せる、無効化・役割変更は次の要求で即ログアウト</td></tr>
+</table>
+</section>
+
+<section id="flow">
+<h2>4. ワークフローと状態</h2>
+<div class="diagram">
+<svg viewBox="0 0 980 300" width="100%" role="img" aria-label="状態遷移図">
+<defs><marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1d3461"/></marker></defs>
+<g font-family="sans-serif" font-size="12">
+<g fill="#e8eef9" stroke="#2b56a3">
+<rect x="10" y="40" width="90" height="40" rx="8"/><rect x="125" y="40" width="100" height="40" rx="8"/><rect x="250" y="40" width="110" height="40" rx="8"/><rect x="385" y="40" width="100" height="40" rx="8"/><rect x="510" y="40" width="100" height="40" rx="8"/><rect x="635" y="40" width="100" height="40" rx="8"/><rect x="760" y="40" width="100" height="40" rx="8"/><rect x="880" y="40" width="90" height="40" rx="8"/>
+</g>
+<g text-anchor="middle"><text x="55" y="65">下書き</text><text x="175" y="65">部署審査中</text><text x="305" y="65">部署長承認待ち</text><text x="435" y="65">人事確認中</text><text x="560" y="65">覚書作成中</text><text x="685" y="65">本人確認中</text><text x="810" y="65">覚書合意済</text><text x="925" y="65">書類発行済</text></g>
+<g stroke="#1d3461" marker-end="url(#a2)"><line x1="100" y1="60" x2="123" y2="60"/><line x1="225" y1="60" x2="248" y2="60"/><line x1="360" y1="60" x2="383" y2="60"/><line x1="485" y1="60" x2="508" y2="60"/><line x1="610" y1="60" x2="633" y2="60"/><line x1="735" y1="60" x2="758" y2="60"/><line x1="860" y1="60" x2="878" y2="60"/></g>
+<rect x="860" y="150" width="110" height="40" rx="8" fill="#e4f4ea" stroke="#1d7a46"/><text x="915" y="175" text-anchor="middle" font-weight="700">契約締結済</text>
+<line x1="925" y1="80" x2="920" y2="148" stroke="#1d3461" marker-end="url(#a2)"/><text x="930" y="118" font-size="11" fill="#5d6879">全書類受領</text>
+<rect x="635" y="150" width="100" height="40" rx="8" fill="#fcebdf" stroke="#b4501d"/><text x="685" y="175" text-anchor="middle">相違の申出</text>
+<line x1="685" y1="80" x2="685" y2="148" stroke="#b4501d" marker-end="url(#a2)"/>
+<path d="M635 170 C 560 170, 520 120, 545 82" fill="none" stroke="#b4501d" marker-end="url(#a2)"/><text x="520" y="140" font-size="11" fill="#b4501d">文言修正</text>
+<path d="M650 190 C 560 240, 450 200, 435 82" fill="none" stroke="#b4501d" marker-end="url(#a2)"/><text x="470" y="230" font-size="11" fill="#b4501d">条件見直し（新しい版）</text>
+<rect x="740" y="235" width="110" height="40" rx="8" fill="#fcebdf" stroke="#b4501d"/><text x="795" y="260" text-anchor="middle">再交渉中</text>
+<path d="M915 190 C 900 240, 870 255, 852 255" fill="none" stroke="#b4501d" marker-end="url(#a2)"/>
+<path d="M740 255 C 600 290, 440 280, 430 82" fill="none" stroke="#b4501d" stroke-dasharray="4 3" marker-end="url(#a2)"/><text x="560" y="292" font-size="11" fill="#b4501d">新しい版 → 法令チェックから再実行</text>
+<path d="M435 40 C 380 0, 220 0, 180 38" fill="none" stroke="#5d6879" stroke-dasharray="4 3" marker-end="url(#a2)"/><text x="300" y="14" font-size="11" fill="#5d6879">差戻し・受入部署の変更</text>
+<rect x="10" y="150" width="200" height="56" rx="8" fill="#eef0f4" stroke="#5d6879"/><text x="110" y="173" text-anchor="middle">見送り（人事）／取下げ（本人）</text><text x="110" y="193" text-anchor="middle" font-size="11" fill="#5d6879">理由必須・65 歳未満は厳格</text>
+</g></svg>
+</div>
+<p>状態遷移は <code>Workflow.Transitions</code> の表で一元管理し、表にない遷移はすべて拒否する。状態が変わるたびに状態履歴・監査ログ・通知（画面・メール）・Webhook を記録・発行する。</p>
+<table>
+<tr><th>工程</th><th>担当</th><th>主な操作</th></tr>
+<tr><td>応募</td><td>応募者</td><td>ステップ入力（自動保存）→ 確認 → 提出。提出時に申請番号の採番、受入部署（第 1 希望ポストの部署／現所属）と人事担当（担当件数が最少の人）を自動割当て、期限を一括設定、チャット 2 本を作成、勤務条件の第 1 版（ポストと定年前賃金から初期値）を作成</td></tr>
+<tr><td>部署審査</td><td>受入部署</td><td>受入可否・評価・所見、勤務条件の案（業務・場所・時間）。担当者が提出 → 部署長が承認／差戻し（承認者本人の提出は即承認）</td></tr>
+<tr><td>人事確認</td><td>人事</td><td>勤務条件の調整（賃金・社保・明示事項・賃金項目ごとの比較）、説明・交渉の記録、法令・規程チェック、受入部署の変更・差戻し・見送り</td></tr>
+<tr><td>覚書</td><td>人事 → 本人</td><td>条項ごとの文面調整 → 送付 → 本人が条項ごとに回答。相違があれば「条件を見直す（新しい版）」か「文言だけ修正」</td></tr>
+<tr><td>書類・締結</td><td>人事 → 本人</td><td>書類一式の発行（再交渉時は変更合意書を含む）→ 本人が書類ごとに受領確認（書面交付は人事が代理記録）→ 全件そろうと契約締結</td></tr>
+<tr><td>再交渉</td><td>本人・人事</td><td>合意後に開始 → 新しい版を作成して人事確認から再実行、または取りやめ（経緯を記録して元の状態に戻す）</td></tr>
+</table>
+</section>
+
+<section id="screens">
+<h2>5. 画面一覧</h2>
+<table>
+<tr><th>利用者</th><th>画面</th><th>URL</th></tr>
+<tr><td rowspan="6">応募者</td><td>制度の案内（流れ・受入ポスト・FAQ）</td><td><code>/</code></td></tr>
+<tr><td>応募フォーム（6 ステップ・自動保存・確認画面）</td><td><code>/Apply</code></td></tr>
+<tr><td>再雇用確認ページ（状況・やること・期限・書類・合意条件・経過・見直しの申出・取下げ）</td><td><code>/My</code></td></tr>
+<tr><td>覚書の確認・回答</td><td><code>/My/Memorandum</code></td></tr>
+<tr><td>確認事項（汎用ページ）</td><td><code>/My/Page/{コード}</code></td></tr>
+<tr><td>人事への連絡（チャット）・お知らせ</td><td><code>/Chat</code>・<code>/Notifications</code></td></tr>
+<tr><td rowspan="3">受入部署</td><td>審査・受入一覧（対応が必要／人事手続中／完了）</td><td><code>/Dept</code></td></tr>
+<tr><td>審査（審査・勤務条件の提案・部署長承認・受入準備チェック）</td><td><code>/Dept/Review/{id}</code></td></tr>
+<tr><td>受入ポストの登録</td><td><code>/Dept/Posts</code></td></tr>
+<tr><td rowspan="6">人事</td><td>ダッシュボード</td><td><code>/Hr</code></td></tr>
+<tr><td>申請一覧（絞り込み・並べ替え・一括催促・CSV）</td><td><code>/Hr/Applications</code></td></tr>
+<tr><td>申請詳細（12 タブ）</td><td><code>/Hr/Application/{id}?tab=…</code></td></tr>
+<tr><td>社員・定年予定者（CSV 取込・招待・一括案内）</td><td><code>/Hr/Employees</code></td></tr>
+<tr><td>通知・催促・自動化（ルール・今すぐ実行・送信履歴・Webhook 配信）</td><td><code>/Hr/Automation</code></td></tr>
+<tr><td>集計・報告（高年齢者雇用状況等報告の基礎数値）</td><td><code>/Hr/Reports</code></td></tr>
+<tr><td rowspan="8">人事管理者</td><td>申請項目・汎用ページ／項目の編集</td><td><code>/Hr/Admin/Forms</code>・<code>FieldEdit</code></td></tr>
+<tr><td>項目の表示権限（アカウント × 項目のマトリクス）</td><td><code>/Hr/Admin/Permissions</code></td></tr>
+<tr><td>期限ルール・会社休日（試算・カレンダー）</td><td><code>/Hr/Admin/Deadlines</code></td></tr>
+<tr><td>メール既定文（差込・プレビュー）</td><td><code>/Hr/Admin/Templates</code></td></tr>
+<tr><td>データ連携（API キー・Webhook・CSV）</td><td><code>/Hr/Admin/Integration</code></td></tr>
+<tr><td>規程・制度値・最低賃金</td><td><code>/Hr/Admin/Settings</code></td></tr>
+<tr><td>アカウント・部署・拠点</td><td><code>/Hr/Admin/Accounts</code></td></tr>
+<tr><td>変更履歴（監査）・改ざん検査</td><td><code>/Hr/Admin/Audit</code></td></tr>
+</table>
+</section>
+
+<section id="perm">
+<h2>6. 権限と秘匿の設計</h2>
+<h3>項目単位の権限</h3>
+<table>
+<tr><th>段階</th><th>意味</th></tr>
+<tr><td>非表示</td><td>項目自体を画面に出さない（受入部署に健康情報の詳細を見せない等）</td></tr>
+<tr><td>伏字</td><td>入力の有無だけ分かる（「●●●●●（入力あり・閲覧権限なし）」）</td></tr>
+<tr><td>閲覧</td><td>値を見られる</td></tr>
+<tr><td>編集</td><td>入力・変更できる（サーバー側でも、権限のない項目の値が送られてきたら無視する）</td></tr>
+</table>
+<p>決まり方: <b>アカウント別の設定</b> ＞ <b>役割の既定</b>（応募者／受入部署／人事）。加えて「CSV・連携に出力してよいか」「変更履歴で値を見てよいか」を個別に持つ。要配慮個人情報の項目は既定で出力不可、閲覧すると <code>VIEW_SENSITIVE</code> を監査ログに記録する。デモでは「田中（人事）」だけ健康情報が伏字になる設定例を入れている。</p>
+<h3>チャットの秘匿</h3>
+<ul>
+<li>スレッドの参加者だけが本文・添付を読める。管理者権限による閲覧の抜け道は作っていない（参加していなければ 404）。</li>
+<li>参加者にできるのは、その申請の本人・現在の受入部署のメンバー・人事に限る。人事担当の交代・受入部署の変更時は参加者を自動で入れ替え、記録を残す。</li>
+<li>通知・メールにはメッセージ本文を含めない。</li>
+</ul>
+<h3>画面・データの範囲</h3>
+<ul>
+<li>受入部署は自部署に割り当てられた（または過去に審査した）申請だけ。書類（賃金を含む）は見られない。</li>
+<li>応募者は自分の申請・書類・参加スレッドだけ。</li>
+<li>設定画面（/Hr/Admin）は人事管理者のみ。</li>
+</ul>
+</section>
+
+<section id="check">
+<h2>7. 法令・社内規程チェック（23 項目）</h2>
+<p>自動判定は <span class="ok">適合</span>・<span class="warn">要確認</span>・<span class="ng">不適合</span>・目視確認・対象外の 5 種類。適合・対象外以外は人事担当者が最終判断を付け、すべてが適合／対象外になるまで人事確認を完了できない。実行のたびに「第 N 回」として結果を残す。</p>
+<table>
+<tr><th>コード</th><th>項目</th><th>判定の内容</th></tr>
+<tr><td>L01</td><td>65 歳までの継続雇用</td><td>受入不可の場合、理由なしは不適合、理由ありでも目視確認（就業規則の解雇・退職事由該当か）</td></tr>
+<tr><td>L02</td><td>契約期間の上限</td><td>60 歳以上 5 年（設定値）以内か</td></tr>
+<tr><td>L03</td><td>更新の明示</td><td>判断基準・更新上限の内容。前の版から上限を新設・変更したのに事前説明の記録がなければ不適合</td></tr>
+<tr><td>L04・L05</td><td>就業場所・業務</td><td>「雇入れ直後」と「変更の範囲」の両方があるか</td></tr>
+<tr><td>L06</td><td>無期転換の特例</td><td>特例適用なのに会社が未認定なら不適合。特例なしで通算 5 年超なら要確認（申込機会・転換後条件の明示）</td></tr>
+<tr><td>L07</td><td>待遇差の説明請求権の明示</td><td>2026-10-01（設定値）以降の契約で明示がなければ不適合</td></tr>
+<tr><td>L08</td><td>賃金項目ごとの理由</td><td>減額・不支給の項目に性質・目的と差の理由がなければ不適合。職務同一で減額なのに総合的な理由がなければ要確認</td></tr>
+<tr><td>L09</td><td>最低賃金</td><td>時間額換算（基本賃金のみで安全側）と就業地の最低賃金（開始日時点）を比較。期間中の改定で下回るなら要確認。海外は対象外</td></tr>
+<tr><td>L10</td><td>社会保険・雇用保険</td><td>週所定時間から判定（正社員の 3/4 以上、または週 20 時間以上かつ企業規模要件）。賃金要件は使わない</td></tr>
+<tr><td>L11</td><td>同日得喪</td><td>継続再雇用なら同日得喪の添付書類を目視確認</td></tr>
+<tr><td>L12</td><td>年休の通算</td><td>勤続年数を通算しないと不適合</td></tr>
+<tr><td>L13</td><td>交付方法</td><td>電子交付の希望（日時）があれば適合、なければ書面交付を目視確認</td></tr>
+<tr><td>L14</td><td>海外拠点</td><td>現地法令・越境移転の目視確認</td></tr>
+<tr><td>L15</td><td>70 歳までの措置</td><td>65 歳到達年度末を超える場合は措置の種類の記録が必要</td></tr>
+<tr><td>L16</td><td>健康情報</td><td>要配慮項目の入力があるのに取得同意がなければ不適合</td></tr>
+<tr><td>L17・L18</td><td>給付・年金（参考）</td><td>高年齢雇用継続給付の対象見込み（10%／15%）、在職老齢年金の支給停止見込み（基準額 65 万円）</td></tr>
+<tr><td>P01〜P05</td><td>社内規程</td><td>上限年齢、週所定日数の範囲、定年前比の賃金水準（警告・下限）、受入審査の記録、説明面談の記録</td></tr>
+</table>
+</section>
+
+<section id="deadline">
+<h2>8. 期限の自動設定</h2>
+<table>
+<tr><th>工程</th><th>既定ルール</th><th>催促の相手</th></tr>
+<tr><td>部署審査</td><td>受付日から 10 営業日</td><td>受入部署（承認待ちなら部署長）</td></tr>
+<tr><td>人事確認</td><td>前工程の期限から 5 営業日</td><td>人事担当</td></tr>
+<tr><td>覚書の本人確認</td><td>前工程の期限から 7 営業日</td><td>本人</td></tr>
+<tr><td>書類発行</td><td>前工程の期限から 3 営業日</td><td>人事担当</td></tr>
+<tr><td>契約締結（書類受領）</td><td>定年退職日の 10 営業日前</td><td>本人</td></tr>
+</table>
+<ul>
+<li>営業日は土日・国民の祝日（春分・秋分、ハッピーマンデー、振替休日、国民の休日を規則で計算）・会社休日（年末年始など）を除く。</li>
+<li>積み上げた期限が最終期限（定年基準）を超える場合は、受付日から最終期限までの営業日を各工程の日数の比で配分し、「日程圧縮」を表示する。</li>
+<li>受入部署の変更・差戻し・相違による見直し・再交渉では、その工程以降を今日から組み直す（理由を記録）。手動の変更は理由必須。</li>
+</ul>
+</section>
+
+<section id="auto">
+<h2>9. 自動機能（通知・催促・データ連携）</h2>
+<h3>通知・既定文メール</h3>
+<p>既定文 18 種（招待、応募案内、受付、審査依頼、承認依頼、人事確認依頼、差戻し、覚書送付、合意、相違、書類発行、締結、再交渉、催促 3 種、エスカレーション、一般連絡）。差込（<code>{{氏名}}</code>・<code>{{期限}}</code>・<code>{{残日数}}</code>・<code>{{URL}}</code> など）とプレビュー付き。送信は送信待ちに積み、バックグラウンドで送る（SMTP、または検証用に .eml をフォルダへ出力）。失敗分は再送できる。</p>
+<h3>自動催促</h3>
+<p>ルール（工程・何日前／何日超過・既定文・送り先・再送間隔）を 7 本既定で登録。1 時間ごと（設定可）と「今すぐ実行」で、<b>いま進行中の工程の期限だけ</b>を対象に送る。一覧から複数の申請を選んで既定文で一括催促もできる。</p>
+<h3>データ連携</h3>
+<table>
+<tr><th>方式</th><th>内容</th></tr>
+<tr><td>REST API</td><td><code>GET /api/v1/applications</code>（状態・更新日時で絞り込み）、<code>GET /api/v1/applications/{番号}</code>（状態履歴付き）、<code>GET /api/v1/contracts</code>（締結済み契約）、<code>POST /api/v1/employees</code>（社員マスタ更新）。API キーはハッシュで保存し、発行時に一度だけ表示。1 分 120 回まで</td></tr>
+<tr><td>Webhook</td><td>application.submitted / withdrawn / rejected、conditions.agreed、contract.concluded、renegotiation.opened。本文の HMAC-SHA256 署名を付け、失敗時は 1・4・9・16 分後に再送（5 回まで）</td></tr>
+<tr><td>CSV</td><td>社員マスタ取込（UTF-8／Shift_JIS 自動判別、定年退職日を規程で計算、定年が近い人に招待発行）、申請一覧の出力（項目ごとの出力可否に従う）、締結済み契約データの出力、高年齢者雇用状況の基礎数値。表計算ソフトで数式として解釈される値は無害化</td></tr>
+</table>
+</section>
+
+<section id="record">
+<h2>10. 記録・版管理・改ざん検知</h2>
+<ul>
+<li><b>変更履歴</b>: データの作成・更新・削除はすべて自動で監査ログに残る（誰が・いつ・どこから・どの値を何から何へ）。パスワード・トークン・添付本体は値を残さない。ログイン・失敗、要配慮情報の閲覧、書類の閲覧・出力、チャット参加者の変更も記録。</li>
+<li><b>改ざん検知</b>: 監査ログの各行は直前の行のハッシュを含めた SHA-256 を持つ。「改ざんを検査する」で先頭から連鎖を検証し、書換え・削除のあった行を特定する。</li>
+<li><b>勤務条件の版</b>: 合意後の変更は必ず新しい版。旧版は「旧版」として残り、版の差分を画面と変更合意書に出す。</li>
+<li><b>覚書</b>: 送付時の内容の指紋（SHA-256）を記録し、回答時に一致を確認する。過去の版と回答はすべて残る。</li>
+<li><b>書類</b>: 発行時の内容で固定し指紋を記録。条件変更時は新しい書類を発行して旧版を残す。保存期限＝契約期間満了日＋設定年数（既定 5 年）。</li>
+<li><b>説明・交渉の記録</b>: 待遇差の説明、更新上限の説明、条件交渉の経緯を日時・方法・資料・内容で残す。</li>
+</ul>
+</section>
+
+<section id="data">
+<h2>11. データモデル（主なテーブル）</h2>
+<table>
+<tr><th>区分</th><th>テーブル</th></tr>
+<tr><td>組織・人</td><td>Locations（拠点）、Departments（部署）、Employees（社員マスタ）、Accounts（アカウント・役割・承認者・招待）、Posts（受入ポスト）</td></tr>
+<tr><td>申請</td><td>Applications、Fields（項目定義）、GenericPages（汎用ページ）、FieldValues、FieldAccountSettings・PageAccountSettings（アカウント別の表示設定）</td></tr>
+<tr><td>審査・条件</td><td>DeptReviews（回次）、Conditions（勤務条件の版）、WageItems（賃金項目の比較）、Explanations（説明・交渉の記録）、ComplianceChecks（回次ごとの判定）</td></tr>
+<tr><td>合意・書類</td><td>Memoranda・MemorandumClauses、Documents（発行書類・指紋・保存期限）、Renegotiations</td></tr>
+<tr><td>期限</td><td>Deadlines（工程ごと・当初期限・変更理由・催促回数）、DeadlineRules、Holidays</td></tr>
+<tr><td>連絡</td><td>ChatThreads・ChatParticipants・ChatMessages、Notifications、MailTemplates・MailLogs、AutomationRules</td></tr>
+<tr><td>連携・記録</td><td>WebhookEndpoints・WebhookDeliveries、ApiKeys、IntegrationRuns、StatusHistories、AuditLogs（ハッシュ連鎖）、Settings（規程・制度値）、MinimumWages、Counters（採番）</td></tr>
+</table>
+</section>
+
+<section id="ops">
+<h2>12. 起動・運用・デモアカウント</h2>
+<ol>
+<li><code>start.cmd</code> をダブルクリック（LocalDB インスタンス <code>Reemploy</code> がなければ作成 → 起動 → ブラウザで <code>http://localhost:5300</code>）。初回起動時に DB を作成し、マスタとデモデータ（申請 14 件、各状態）を入れる。</li>
+<li>テストは <code>test.cmd</code>。DB を作り直すときは <code>reset-db.cmd</code>。</li>
+<li>本番運用では <code>appsettings.json</code> の接続文字列、<code>Mail:Mode=Smtp</code> と SMTP 設定、<code>Demo:Seed=false</code>、<code>App.BaseUrl</code>（規程・制度値）を設定する。</li>
+</ol>
+<p>デモアカウント（パスワードは共通 <code>Reemploy2026!</code>）</p>
+<table>
+<tr><th>ログイン ID</th><th>役割</th><th>確認できること</th></tr>
+<tr><td>hradmin</td><td>人事管理者</td><td>全画面・設定</td></tr>
+<tr><td>hr.sato / hr.tanaka / hr.kobayashi</td><td>人事担当</td><td>担当申請の処理（hr.tanaka は健康情報が伏字）</td></tr>
+<tr><td>dev.suzuki / dev.takahashi</td><td>設計開発部 担当 / 部署長</td><td>審査の提出と承認</td></tr>
+<tr><td>qa.ito / qa.watanabe、mfg.yamamoto、sales.nakamura、tc.kato</td><td>各部署</td><td>部署ごとの審査（mfg.yamamoto は受入不可の例）</td></tr>
+<tr><td>10020518</td><td>応募者</td><td>覚書の確認・回答</td></tr>
+<tr><td>10020412</td><td>応募者</td><td>書類の受領</td></tr>
+<tr><td>10020623</td><td>応募者</td><td>相違の申出をした状態</td></tr>
+<tr><td>10021628</td><td>応募者</td><td>応募フォームの入力途中</td></tr>
+<tr><td>10021739</td><td>応募者</td><td>未応募</td></tr>
+</table>
+</section>
+
+<section id="test">
+<h2>13. テスト</h2>
+<p>xUnit 60 件（すべて合格）。テスト専用 DB（<code>ReemployDb_Test</code>・<code>ReemployDb_WebTest</code>）を毎回作り直して実行する。</p>
+<ul>
+<li>祝日・営業日、年齢・定年日・上限日、期限の積上げと圧縮、入力チェック、既定文、CSV（引用符・改行・数式無害化・Shift_JIS）、DOCX の構造、パスワード、Webhook 署名・購読</li>
+<li>応募から締結までの一連の流れ、提出後の変更禁止・権限外項目の書込み拒否、必須不足での提出拒否、受入不可と別部署への再割当て、不適合・未判断・条件変更後の完了拒否、相違の申出から新しい版、覚書の書換え検知、再交渉の開始・取りやめ、遷移表にない操作の拒否</li>
+<li>チャットの秘匿（非参加者・管理者も読めない、除外後は読めない、通知に本文なし）、監査ログのハッシュ連鎖、自動催促の対象と再送間隔、メール・Webhook の送信と再送、社員マスタ CSV 取込と招待</li>
+<li>法令チェック個別（変更の範囲の欠落、社保の不一致、理由の欠落、未認定での特例、期間中の最低賃金改定、説明請求権、上限年齢）</li>
+<li>Web: 役割ごとに全画面（全申請 × 12 タブを含む）が開けること、他部署・他人の申請と書類が見られないこと、画面の操作（POST）で覚書送付から締結まで進むこと、部署長承認と人事のチェック実行、健康情報の伏字と閲覧記録、ログアウト、パスワード 5 回誤りでのロック、API キー</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>14. 未対応・確認が必要な事項</h2>
+<ul>
+<li><b>シングルサインオン（Microsoft Entra ID 等）</b>: 未実装（ログイン ID とパスワードで認証）。大企業での本番運用では SSO・多要素認証との接続が必要。</li>
+<li><b>電子契約サービスとの接続</b>: Webhook・API の受け口はあるが、特定サービス（クラウドサイン等）への送信設定は未実装。現状は画面上の受領確認と書類の指紋で合意を記録する。</li>
+<li><b>複数台構成</b>: 監査ログのハッシュ連鎖はプロセス内のロックで直列化している。複数サーバーで動かす場合は DB のアプリケーションロックに置き換える。</li>
+<li><b>制度の未確認事項</b>: 高年齢雇用継続給付の廃止時期、社会保険の企業規模要件の年ごとの段階表、海外拠点所在国の現地法令は調査時点で一次情報を確認できていない（設定値・目視確認で対応）。</li>
+<li><b>春分・秋分の日</b>: 近似式で計算している。官報で公示される暦と食い違う年は、会社休日の設定で補正する。</li>
+<li><b>法令判定の位置づけ</b>: 自動判定は人事担当者の確認を補助するもので、最終判断は人が行う設計にしている。</li>
+</ul>
+</section>
+</div>
+</body>
+</html>

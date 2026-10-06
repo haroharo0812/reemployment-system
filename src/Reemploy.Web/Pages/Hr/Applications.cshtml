@@ -1,0 +1,89 @@
+@page
+@model Reemploy.Web.Pages.Hr.ApplicationsModel
+@{
+    ViewData["Title"] = "申請一覧";
+    ViewData["Crumbs"] = "人事 ／ 申請一覧・状況";
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    var chips = new[] { AppStatus.DeptReview, AppStatus.DeptApproval, AppStatus.HrCheck, AppStatus.MemoPreparing, AppStatus.MemoConfirming, AppStatus.MemoDisputed, AppStatus.MemoAgreed, AppStatus.DocsIssued, AppStatus.Contracted, AppStatus.Renegotiating, AppStatus.Rejected, AppStatus.Withdrawn };
+    string SortLink(string key, string label) => $"<a href=\"{Model.Link(new { sort = key })}\" style=\"color:inherit;text-decoration:{(Model.Sort == key ? "underline" : "none")}\">{label}{(Model.Sort == key ? " ▼" : "")}</a>";
+}
+<div class="page-head">
+    <div><h1>申請一覧・状況</h1><p class="sub">行をクリックすると、申請ごとの詳細（申請内容・審査・条件・チェック・覚書・書類・履歴）を確認できます。</p></div>
+</div>
+<form method="get" class="filters" role="search">
+    <div class="f" style="max-width:300px"><label for="Q">氏名・社員番号・申請番号</label><input id="Q" name="Q" value="@Model.Q" type="search" /></div>
+    <div class="f"><label for="Dept">受入部署</label><select id="Dept" name="Dept"><option value="">すべて</option>@foreach (var d in Model.Departments) { <option value="@d.Id" selected="@(Model.Dept == d.Id)">@d.Name</option> }</select></div>
+    <div class="f"><label for="Owner">人事担当</label><select id="Owner" name="Owner"><option value="">すべて</option><option value="@Model.Me.Id" selected="@(Model.Owner == Model.Me.Id)">自分</option>@foreach (var h in Model.HrAccounts.Where(h => h.Id != Model.Me.Id)) { <option value="@h.Id" selected="@(Model.Owner == h.Id)">@h.DisplayName</option> }</select></div>
+    <div class="f"><label for="Due">期限</label><select id="Due" name="Due"><option value="">すべて</option><option value="over" selected="@(Model.Due == "over")">期限超過</option><option value="soon" selected="@(Model.Due == "soon")">3 日以内</option></select></div>
+    <div class="f"><label for="Retire">定年月</label><input id="Retire" name="Retire" type="month" value="@Model.Retire" /></div>
+    <div class="f" style="max-width:150px"><label class="choice" style="min-height:38px;padding:6px 10px"><input type="checkbox" name="Closed" value="true" checked="@Model.Closed" /> 終了分も表示</label></div>
+    @if (!string.IsNullOrEmpty(Model.Status)) { <input type="hidden" name="Status" value="@Model.Status" /> }
+    <div class="btn-row"><button class="btn btn-primary btn-sm">絞り込む</button><a class="btn btn-ghost btn-sm" href="/Hr/Applications">条件をクリア</a></div>
+</form>
+<div class="chips" aria-label="状態で絞り込み">
+    <a class="chip @(string.IsNullOrEmpty(Model.Status) ? "on" : "")" href="@Model.Link(new { status = "" })">すべて <span class="n">@Model.StatusCounts.GetValueOrDefault("all")</span></a>
+    @foreach (var s in chips)
+    {
+        var n = Model.StatusCounts.GetValueOrDefault(s.ToString());
+        if (n == 0 && Model.Status != s.ToString()) continue;
+        <a class="chip @(Model.Status == s.ToString() ? "on" : "")" href="@Model.Link(new { status = s.ToString() })">@Labels.Of(s) <span class="n">@n</span></a>
+    }
+</div>
+<form method="post" id="bulk">
+    @* 絞り込み条件を引き継ぐ（未選択時の CSV 出力用） *@
+    <input type="hidden" name="Q" value="@Model.Q" /><input type="hidden" name="Status" value="@Model.Status" /><input type="hidden" name="Dept" value="@Model.Dept" />
+    <input type="hidden" name="Owner" value="@Model.Owner" /><input type="hidden" name="Due" value="@Model.Due" /><input type="hidden" name="Retire" value="@Model.Retire" />
+    <input type="hidden" name="Closed" value="@(Model.Closed ? "true" : "false")" />
+    <div class="card flat" style="padding:12px 16px">
+        <div class="btn-row between">
+            <div class="btn-row">
+                <b class="small">選択した申請に:</b>
+                <label for="template" class="sr-only">既定文</label>
+                <select id="template" name="template" style="width:auto;min-height:36px;font-size:.88rem">@foreach (var t in Model.Templates.Where(t => t.Code.StartsWith("REMIND") || t.Code is "GENERAL_NOTICE" or "OVERDUE_ESCALATION")) { <option value="@t.Code">@t.Name</option> }</select>
+                <label for="recipient" class="sr-only">送り先</label>
+                <select id="recipient" name="recipient" style="width:auto;min-height:36px;font-size:.88rem">@foreach (var r in Enum.GetValues<RecipientKind>()) { <option value="@r">@Labels.Of(r)</option> }</select>
+                <button class="btn btn-secondary btn-sm" formaction="?handler=Remind" data-confirm="選択した申請に既定文のメールを送ります。">既定文で催促</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-secondary btn-sm" formaction="?handler=Export&sjis=false">CSV（UTF-8）</button>
+                <button class="btn btn-secondary btn-sm" formaction="?handler=Export&sjis=true">CSV（Excel 用 Shift_JIS）</button>
+            </div>
+        </div>
+    </div>
+    <p class="small muted">@Model.Rows.Count 件　／　CSV は選択がなければ表示中の全件を出力します（出力できない項目はアカウントの設定で除外されます）。</p>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="card empty"><span class="empty-icon">🔍</span>条件に合う申請はありません。</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="grid">
+                <thead><tr>
+                    <th><input type="checkbox" data-check-all="ids" aria-label="すべて選択" /></th>
+                    <th>@Html.Raw(SortLink("no", "申請番号"))</th><th>氏名</th><th class="col-dept">現所属</th><th class="col-dept">受入部署</th>
+                    <th>@Html.Raw(SortLink("status", "状態"))</th><th>@Html.Raw(SortLink("due", "現工程の期限"))</th><th>人事担当</th>
+                    <th>@Html.Raw(SortLink("retire", "定年退職日"))</th><th>@Html.Raw(SortLink("updated", "最終更新"))</th>
+                </tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    var a = r.App;
+                    <tr data-href="/Hr/Application/@a.Id" class="@(r.Due?.CompletedAt is null ? Ui.DueClass(r.Due?.DueDate, today) : "")">
+                        <td><input type="checkbox" name="ids" value="@a.Id" aria-label="@a.Employee!.Name を選択" /></td>
+                        <td class="nowrap"><a href="/Hr/Application/@a.Id">@a.ApplicationNo</a></td>
+                        <td class="nowrap"><b>@a.Employee!.Name</b><div class="small muted">@a.Employee.EmployeeNo</div></td>
+                        <td class="small">@a.Employee.Department?.Name</td>
+                        <td class="small">@a.AssignedDepartment?.Name</td>
+                        <td>@Ui.Status(a.Status)</td>
+                        <td>@if (r.Stage is { } st) { <div class="small muted">@Labels.Of(st)</div> @Ui.Due(r.Due?.DueDate, today, r.Due?.CompletedAt is not null) } else { <span class="muted">—</span> }</td>
+                        <td class="small nowrap">@a.HrOwner?.DisplayName</td>
+                        <td class="nowrap">@a.RetirementDate.ToString("yyyy/MM/dd")</td>
+                        <td class="nowrap small">@a.UpdatedAt.ToString("MM/dd HH:mm")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</form>

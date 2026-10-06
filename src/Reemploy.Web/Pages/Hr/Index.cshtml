@@ -1,0 +1,91 @@
+@page
+@model Reemploy.Web.Pages.Hr.IndexModel
+@{
+    ViewData["Title"] = "人事ダッシュボード";
+    ViewData["Crumbs"] = "人事 ／ ダッシュボード";
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    var max = Math.Max(1, Model.Pipeline.Values.DefaultIfEmpty(0).Max());
+    var stages = new[] { AppStatus.DeptReview, AppStatus.DeptApproval, AppStatus.HrCheck, AppStatus.MemoPreparing, AppStatus.MemoConfirming, AppStatus.MemoDisputed, AppStatus.MemoAgreed, AppStatus.DocsIssued, AppStatus.Renegotiating, AppStatus.Contracted };
+    var rmax = Math.Max(1, Model.Retirements.Select(r => r.Count).DefaultIfEmpty(0).Max());
+}
+<div class="page-head">
+    <div><h1>ダッシュボード</h1><p class="sub">@Model.Me.DisplayName さん、本日 @today.ToString("yyyy年M月d日") の再雇用手続の状況です。</p></div>
+    <a class="btn btn-primary" href="/Hr/Applications">申請一覧を開く</a>
+</div>
+<div class="kpis">
+    <a class="kpi" href="/Hr/Applications"><div class="k-label">進行中の申請</div><div class="k-value">@Model.Open</div><div class="k-note">締結・終了を除く</div></a>
+    <a class="kpi @(Model.Overdue > 0 ? "alert-red" : "")" href="/Hr/Applications?due=over"><div class="k-label">⚠ 期限超過</div><div class="k-value">@Model.Overdue</div><div class="k-note">現工程の期限を過ぎた申請</div></a>
+    <a class="kpi @(Model.Soon > 0 ? "alert-amber" : "")" href="/Hr/Applications?due=soon"><div class="k-label">期限 3 日以内</div><div class="k-value">@Model.Soon</div><div class="k-note">自動で催促しています</div></a>
+    <a class="kpi" href="/Hr/Applications?status=MemoDisputed,Renegotiating"><div class="k-label">相違・再交渉</div><div class="k-value">@Model.Disputes</div><div class="k-note">本人との調整が必要</div></a>
+    <a class="kpi" href="/Hr/Applications?status=Contracted"><div class="k-label">今月の締結</div><div class="k-value">@Model.ContractedThisMonth</div><div class="k-note">@today.Month 月</div></a>
+    <a class="kpi @(Model.Unapplied > 0 ? "alert-amber" : "")" href="/Hr/Employees?filter=unapplied"><div class="k-label">未応募の定年予定者</div><div class="k-value">@Model.Unapplied</div><div class="k-note">6 か月以内に定年</div></a>
+</div>
+
+<section class="card">
+    <div class="card-head"><h2>工程ごとの件数</h2><span class="small muted">クリックすると、その状態の申請一覧を表示します</span></div>
+    <div class="pipeline">
+        @foreach (var s in stages)
+        {
+            var n = Model.Pipeline.GetValueOrDefault(s);
+            <a class="stage" href="/Hr/Applications?status=@s">
+                <div class="s-name">@Labels.Of(s)</div>
+                <div class="s-count">@n</div>
+                <div class="bar"><span style="width:@(n * 100 / max)%"></span></div>
+            </a>
+        }
+    </div>
+</section>
+
+<div class="split">
+    <section class="card">
+        <div class="card-head"><h2>対応が必要な申請</h2><span class="small muted">自分の担当分と期限超過分</span></div>
+        @if (Model.Todo.Count == 0) { <div class="empty"><span class="empty-icon">✓</span>対応が必要な申請はありません。</div> }
+        else
+        {
+            <div class="table-wrap"><table class="grid">
+                <thead><tr><th>申請</th><th>状態</th><th>受入部署</th><th>期限</th></tr></thead>
+                <tbody>
+                @foreach (var (app, due) in Model.Todo)
+                {
+                    <tr data-href="/Hr/Application/@app.Id" class="@Ui.DueClass(due?.DueDate, today)">
+                        <td><a href="/Hr/Application/@app.Id"><b>@app.Employee!.Name</b></a><div class="small muted">@app.ApplicationNo</div></td>
+                        <td>@Ui.Status(app.Status)</td>
+                        <td class="small">@app.AssignedDepartment?.Name</td>
+                        <td>@Ui.Due(due?.DueDate, today)</td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+    </section>
+    <div>
+        <section class="card">
+            <h2>定年到達予定と応募状況</h2>
+            <div class="chart-bars" role="img" aria-label="今後 6 か月の定年到達予定者数と応募済み数">
+                @foreach (var r in Model.Retirements)
+                {
+                    <div class="row"><span>@r.Month</span><span class="track"><span style="width:@(r.Count * 100 / rmax)%"></span></span><span class="right">@r.Applied/@r.Count</span></div>
+                }
+            </div>
+            <p class="small muted" style="margin-top:8px">右の数字は「応募済み / 定年到達予定」です。</p>
+        </section>
+        <section class="card">
+            <h2>自動処理</h2>
+            <dl class="kv" style="grid-template-columns:150px 1fr">
+                <dt>最終実行</dt><dd>@Labels.DateTimeText(Model.LastAutomation)</dd>
+                <dt>送信待ちメール</dt><dd>@Model.MailQueued 通</dd>
+                <dt>送信失敗</dt><dd>@(Model.MailFailed > 0 ? Ui.Badge($"{Model.MailFailed} 通", "red") : Ui.Badge("なし", "green"))</dd>
+            </dl>
+            <a class="btn btn-secondary btn-sm" style="margin-top:10px" href="/Hr/Automation">通知・催促・自動化を開く</a>
+        </section>
+        <section class="card">
+            <h2>最近の動き</h2>
+            <ul class="timeline">
+                @foreach (var h in Model.Recent)
+                {
+                    <li><div class="t-time">@Labels.DateTimeText(h.At)</div><div class="t-body"><a href="/Hr/Application/@h.ApplicationId">@Model.Names.GetValueOrDefault(h.ApplicationId)</a> → <b>@Labels.Of(h.ToStatus)</b></div></li>
+                }
+            </ul>
+        </section>
+    </div>
+</div>

@@ -1,0 +1,64 @@
+@inject CurrentUser Current
+@inject Reemploy.Core.Data.AppDbContext Db
+@{
+    var me = await Current.GetAsync();
+    var unread = me is null ? 0 : await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(Db.Notifications, n => n.AccountId == me.Id && n.ReadAt == null);
+    var chatUnread = me is null ? 0 : await new ChatService(Db).UnreadTotalAsync(me.Id);
+    var p = await PolicySettings.LoadAsync(Db);
+}
+@functions {
+    string On(string prefix) => (Context.Request.Path.Value ?? "").StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? "on" : "";
+}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | 再雇用制度 応募・確認ページ</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="portal">
+<a class="skip-link" href="#main">本文へ移動</a>
+<header class="portal-header">
+    <div class="inner">
+        <a class="portal-brand" href="/">
+            <span class="mark">再</span>
+            <span class="name">@p.CompanyName<small>NEXT CAREER ─ 再雇用制度</small></span>
+        </a>
+        <nav class="portal-nav" aria-label="メニュー">
+            @if (me?.Role == AccountRole.Applicant)
+            {
+                <a class="link @On("/Apply")" href="/Apply">応募フォーム</a>
+                <a class="link @On("/My")" href="/My">再雇用確認ページ</a>
+                <a class="link @On("/Chat")" href="/Chat">人事への連絡 @if (chatUnread > 0) { <span class="pill-count">@chatUnread</span> }</a>
+                <a class="link @On("/Notifications")" href="/Notifications" aria-label="お知らせ @unread 件">お知らせ @if (unread > 0) { <span class="pill-count">@unread</span> }</a>
+                <form method="post" action="/Account/Logout" asp-antiforgery="true" class="inline-form"><button class="btn btn-secondary btn-sm">ログアウト</button></form>
+            }
+            else if (me is null)
+            {
+                <a class="link" href="/#flow">手続の流れ</a>
+                <a class="link" href="/#posts">受入ポスト</a>
+                <a class="link" href="/#faq">よくある質問</a>
+                <a class="btn btn-primary btn-sm" href="/Account/Login">ログイン</a>
+            }
+            else
+            {
+                <a class="btn btn-primary btn-sm" href="@(Workflow.IsHr(me) ? "/Hr" : "/Dept")">管理画面へ</a>
+            }
+        </nav>
+    </div>
+</header>
+<main id="main" class="portal-main @(ViewData["Narrow"] is true ? "narrow" : "")">
+    <partial name="_Flash" />
+    @RenderBody()
+</main>
+<footer class="portal-footer">
+    <div class="inner">
+        <span>© @p.CompanyName 人事部 再雇用制度担当</span>
+        <span>入力内容は再雇用の審査・契約手続のためにのみ利用します。ご不明な点は「人事への連絡」からお問い合わせください。</span>
+    </div>
+</footer>
+<script src="~/js/site.js" asp-append-version="true"></script>
+</body>
+</html>

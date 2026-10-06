@@ -1,0 +1,79 @@
+@page
+@model Reemploy.Web.Pages.My.MemorandumModel
+@{
+    ViewData["Title"] = "覚書（合意事項）の確認";
+    ViewData["Narrow"] = true;
+    var m = Model.Memo;
+    var canAnswer = Model.App.Status == AppStatus.MemoConfirming && m?.Status == MemoStatus.Sent;
+}
+<div class="page-head">
+    <div>
+        <h1 style="font-family:var(--mincho);letter-spacing:.06em">覚書（合意事項）の確認</h1>
+        <p class="sub">勤務条件の一つひとつについて、面談などで伺った内容と相違がないかをご確認ください。</p>
+    </div>
+    <a class="btn btn-secondary" href="/My">← 確認ページへ戻る</a>
+</div>
+@if (m is null)
+{
+    <div class="card empty"><span class="empty-icon">📄</span>確認をお願いする覚書はまだありません。</div>
+    return;
+}
+@if (Model.Error is not null) { <div class="alert alert-error" role="alert">@Model.Error</div> }
+<div class="card">
+    <div class="card-head">
+        <h2>覚書 第 @m.Revision 版</h2>
+        @Ui.Badge(Labels.Of(m.Status), m.Status switch { MemoStatus.Agreed => "green", MemoStatus.Disputed => "red", MemoStatus.Sent => "amber", _ => "gray" })
+    </div>
+    <p style="font-family:var(--mincho);line-height:1.95">@m.Preface</p>
+    @if (!canAnswer && m.RespondedAt is not null) { <div class="alert alert-info">@Labels.DateTimeText(m.RespondedAt) にご回答いただきました。</div> }
+</div>
+<form method="post">
+    @foreach (var c in m.Clauses.OrderBy(c => c.Order))
+    {
+        <section class="memo-clause @(c.Confirmed == false ? "disputed" : "")">
+            <h3>第 @c.Order 条　@c.Heading</h3>
+            <div class="text">@c.Text</div>
+            @if (canAnswer)
+            {
+                <fieldset style="border:0;padding:0;margin:0">
+                    <legend class="sr-only">第 @c.Order 条の確認結果</legend>
+                    <div class="answers">
+                        <label class="choice"><input type="radio" name="c_@c.Id" value="ok" required /> <span>相違なし</span></label>
+                        <label class="choice"><input type="radio" name="c_@c.Id" value="ng" /> <span>相違あり</span></label>
+                    </div>
+                    <div class="other-input" data-other-for="c_@c.Id" data-other-value="ng" hidden>
+                        <label for="cm_@c.Id" class="small">相違の内容（どのように認識していたか）</label>
+                        <textarea id="cm_@c.Id" name="cm_@c.Id" data-max="1000" disabled></textarea>
+                    </div>
+                </fieldset>
+            }
+            else if (c.Confirmed is not null)
+            {
+                <div>@(c.Confirmed == true ? Ui.Badge("相違なし", "green") : Ui.Badge("相違あり", "red")) @if (!string.IsNullOrEmpty(c.ApplicantComment)) { <span class="small">「@c.ApplicantComment」</span> }</div>
+            }
+        </section>
+    }
+    @if (canAnswer)
+    {
+        <div class="card">
+            <div class="field">
+                <label for="overall">人事部への補足（任意）</label>
+                <textarea id="overall" name="overall" data-max="2000"></textarea>
+            </div>
+            <p class="small muted">「回答する」を押すと、回答日時と内容の指紋（改ざん検知用の値）が記録されます。すべての条項が「相違なし」の場合は、この内容で合意したことになります。</p>
+            <button class="btn btn-accent btn-lg" data-confirm="回答を送信します。すべて「相違なし」の場合はこの内容で合意となります。よろしいですか？">回答する</button>
+        </div>
+    }
+</form>
+@if (Model.History.Count > 1)
+{
+    <details class="box"><summary>以前の版（@(Model.History.Count - 1) 件）</summary>
+        @foreach (var h in Model.History.Skip(1))
+        {
+            <div style="padding:6px 0;border-bottom:1px solid var(--line-2)">第 @h.Revision 版 @Ui.Badge(Labels.Of(h.Status), "gray") <span class="small muted">送付 @Labels.DateTimeText(h.SentAt) ／ 回答 @Labels.DateTimeText(h.RespondedAt)</span>
+                @if (!string.IsNullOrEmpty(h.DisputeComment)) { <div class="small">補足: @h.DisputeComment</div> }
+                <ul class="small">@foreach (var c in h.Clauses.Where(c => c.Confirmed == false)) { <li>@c.Heading: @c.ApplicantComment</li> }</ul>
+            </div>
+        }
+    </details>
+}

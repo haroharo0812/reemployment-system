@@ -1,0 +1,100 @@
+@page
+@model Reemploy.Web.Pages.Hr.Admin.AccountsModel
+@{
+    ViewData["Title"] = "アカウント・組織";
+    ViewData["Crumbs"] = "設定 ／ アカウント・組織";
+}
+<div class="page-head">
+    <div><h1>アカウント・組織</h1><p class="sub">人事・受入部署のアカウントと、部署・拠点を管理します。応募者のアカウントは「社員・定年予定者」の招待で作成します。</p></div>
+</div>
+@if (!string.IsNullOrEmpty(Model.IssuedPassword)) { <div class="alert alert-warn">@Model.IssuedPassword</div> }
+<div class="chips">
+    <a class="chip @(Model.Role is null ? "on" : "")" href="?">職員すべて</a>
+    @foreach (var r in Enum.GetValues<AccountRole>()) { <a class="chip @(Model.Role == r ? "on" : "")" href="?role=@r">@Labels.Of(r)</a> }
+</div>
+<section class="card">
+    <div class="table-wrap"><table class="grid">
+        <thead><tr><th>ログイン ID</th><th>氏名</th><th>役割</th><th>部署</th><th>承認者</th><th>状態</th><th>最終ログイン</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.Accounts)
+        {
+            <tr>
+                <td class="mono">@a.LoginId</td><td>@a.DisplayName<div class="small muted">@a.Email</div></td><td>@Labels.Of(a.Role)</td><td class="small">@a.Department?.Name</td>
+                <td>@(a.IsDeptApprover ? "✓" : "")</td>
+                <td>@(a.IsActive ? Ui.Badge("有効", "green", true) : Ui.Badge("停止", "gray", true))@if (a.LockedUntil > DateTime.Now) { @Ui.Badge("ロック中", "red", true) }</td>
+                <td class="small nowrap">@Labels.DateTimeText(a.LastLoginAt)</td>
+                <td class="nowrap">
+                    <details><summary class="small" style="cursor:pointer;color:var(--brand-2)">編集</summary>
+                        <form method="post" asp-page-handler="Save" style="min-width:280px;margin-top:6px">
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <input name="loginId" value="@a.LoginId" aria-label="ログイン ID" />
+                            <input name="displayName" value="@a.DisplayName" aria-label="氏名" style="margin-top:4px" />
+                            <input name="email" value="@a.Email" aria-label="メール" style="margin-top:4px" />
+                            <select name="role" aria-label="役割" style="margin-top:4px">@foreach (var r in Enum.GetValues<AccountRole>()) { <option value="@r" selected="@(a.Role == r)">@Labels.Of(r)</option> }</select>
+                            <select name="departmentId" aria-label="部署" style="margin-top:4px"><option value="">（部署なし）</option>@foreach (var d in Model.Departments) { <option value="@d.Id" selected="@(a.DepartmentId == d.Id)">@d.Name</option> }</select>
+                            <div class="btn-row" style="margin-top:4px"><label class="choice"><input type="checkbox" name="approver" value="true" checked="@a.IsDeptApprover" /> 承認者</label><label class="choice"><input type="checkbox" name="active" value="true" checked="@a.IsActive" /> 有効</label></div>
+                            <button class="btn btn-secondary btn-sm" style="margin-top:4px">保存</button>
+                        </form>
+                        <form method="post" asp-page-handler="Reset" style="margin-top:6px"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-ghost btn-sm" data-confirm="仮パスワードを発行します。">仮パスワードを発行</button></form>
+                    </details>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+    <details class="box" style="margin-top:12px"><summary>＋ 職員アカウントを追加</summary>
+        <form method="post" asp-page-handler="Save">
+            <div class="form-grid">
+                <div class="field"><label for="nl">ログイン ID</label><input id="nl" name="loginId" required /></div>
+                <div class="field"><label for="nd">氏名</label><input id="nd" name="displayName" required /></div>
+                <div class="field"><label for="ne">メール</label><input id="ne" name="email" type="email" /></div>
+                <div class="field"><label for="nr">役割</label><select id="nr" name="role">@foreach (var r in new[] { AccountRole.Dept, AccountRole.Hr, AccountRole.HrAdmin }) { <option value="@r">@Labels.Of(r)</option> }</select></div>
+                <div class="field"><label for="nde">部署</label><select id="nde" name="departmentId"><option value="">（部署なし）</option>@foreach (var d in Model.Departments) { <option value="@d.Id">@d.Name</option> }</select></div>
+                <div class="field"><label class="choice" style="margin-top:28px"><input type="checkbox" name="approver" value="true" /> 部署の承認者（部署長）</label></div>
+            </div>
+            <input type="hidden" name="active" value="true" />
+            <button class="btn btn-primary btn-sm">作成（仮パスワードを発行）</button>
+        </form>
+    </details>
+</section>
+<div class="split">
+    <section class="card">
+        <h2>部署</h2>
+        <div class="table-wrap" style="max-height:360px;overflow:auto"><table class="grid">
+            <thead><tr><th>コード</th><th>名称</th><th>拠点</th><th>受入</th><th>状態</th></tr></thead>
+            <tbody>@foreach (var d in Model.Departments) { <tr><td class="mono">@d.Code</td><td>@d.Name</td><td class="small">@d.Location?.Name</td><td>@(d.IsAccepting ? "✓" : "")</td><td>@(d.IsActive ? "有効" : "停止")</td></tr> }</tbody>
+        </table></div>
+        <details class="box" style="margin-top:10px"><summary>＋ 部署を追加</summary>
+            <form method="post" asp-page-handler="Dept">
+                <div class="form-grid">
+                    <div class="field"><label for="dc">部署コード</label><input id="dc" name="code" required /></div>
+                    <div class="field"><label for="dn">名称</label><input id="dn" name="name" required /></div>
+                    <div class="field"><label for="dl">拠点</label><select id="dl" name="locationId">@foreach (var l in Model.Locations) { <option value="@l.Id">@l.Name</option> }</select></div>
+                    <div class="field"><label class="choice" style="margin-top:28px"><input type="checkbox" name="accepting" value="true" checked /> 受入部署として選べる</label></div>
+                </div>
+                <input type="hidden" name="active" value="true" />
+                <button class="btn btn-secondary btn-sm">追加</button>
+            </form>
+        </details>
+    </section>
+    <section class="card">
+        <h2>拠点</h2>
+        <div class="table-wrap" style="max-height:360px;overflow:auto"><table class="grid">
+            <thead><tr><th>コード</th><th>名称</th><th>都道府県・国</th></tr></thead>
+            <tbody>@foreach (var l in Model.Locations) { <tr><td class="mono">@l.Code</td><td>@l.Name</td><td class="small">@(l.IsOverseas ? "海外（" + l.Country + "）" : l.Prefecture)</td></tr> }</tbody>
+        </table></div>
+        <details class="box" style="margin-top:10px"><summary>＋ 拠点を追加</summary>
+            <form method="post" asp-page-handler="Location">
+                <div class="form-grid">
+                    <div class="field"><label for="lc">拠点コード</label><input id="lc" name="code" required /></div>
+                    <div class="field"><label for="ln">名称</label><input id="ln" name="name" required /></div>
+                    <div class="field"><label for="lp">都道府県（国内）</label><input id="lp" name="prefecture" placeholder="例: 東京" /></div>
+                    <div class="field"><label for="lco">国コード（海外）</label><input id="lco" name="country" maxlength="2" placeholder="例: SG" /></div>
+                    <div class="field"><label class="choice"><input type="checkbox" name="overseas" value="true" /> 海外拠点</label></div>
+                </div>
+                <button class="btn btn-secondary btn-sm">追加</button>
+            </form>
+        </details>
+    </section>
+</div>
+

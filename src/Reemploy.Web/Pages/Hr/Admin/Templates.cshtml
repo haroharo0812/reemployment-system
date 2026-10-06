@@ -1,0 +1,38 @@
+@page
+@model Reemploy.Web.Pages.Hr.Admin.TemplatesModel
+@{
+    ViewData["Title"] = "メール既定文";
+    ViewData["Crumbs"] = "設定 ／ メール既定文";
+    var t = Model.Current2;
+}
+<div class="page-head">
+    <div><h1>メール既定文</h1><p class="sub">通知・催促メールの件名と本文です。{{差込名}} の部分は送信時に置き換わります。</p></div>
+</div>
+<div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
+    <nav class="card" style="padding:10px" aria-label="既定文の一覧">
+        @foreach (var x in Model.Templates)
+        {
+            <a href="?id=@x.Id" class="chip @(x.Id == t?.Id ? "on" : "")" style="display:flex;justify-content:space-between;margin-bottom:6px;border-radius:10px">@x.Name @if (!x.IsActive) { <span class="n">停止</span> }</a>
+        }
+    </nav>
+    @if (t is not null)
+    {
+        <div>
+            <form method="post" class="card">
+                <input type="hidden" name="id" value="@t.Id" />
+                <div class="card-head"><h2>@t.Name</h2><span class="mono small">@t.Code</span></div>
+                <p class="small muted">用途: @t.Purpose</p>
+                <div class="field"><label for="subject">件名</label><input id="subject" name="subject" value="@t.Subject" maxlength="200" /></div>
+                <div class="field"><label for="body">本文</label><textarea id="body" name="body" style="min-height:280px" data-max="4000">@t.Body</textarea></div>
+                <div class="field"><label class="choice"><input type="checkbox" name="isActive" value="true" checked="@t.IsActive" /> 使用する（停止すると、この既定文のメールは送信されません）</label></div>
+                <p class="small muted">使える差込: @string.Join("　", TemplateRenderer.Available.Select(a => "{{" + a + "}}"))</p>
+                <button class="btn btn-primary">保存</button>
+            </form>
+            <section class="card">
+                <h2>プレビュー（サンプルの申請で差込）</h2>
+                <div class="small"><b>件名:</b> @Model.PreviewSubject</div>
+                <pre style="white-space:pre-wrap;font-family:inherit;background:#f7f9fc;padding:14px;border-radius:10px;margin-top:8px">@Model.PreviewBody</pre>
+            </section>
+        </div>
+    }
+</div>

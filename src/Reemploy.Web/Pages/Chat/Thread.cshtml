@@ -1,0 +1,90 @@
+@page "{id:int?}"
+@model Reemploy.Web.Pages.Chat.ThreadModel
+@{
+    ViewData["Title"] = "チャット";
+    ViewData["Crumbs"] = "チャット";
+    var t = Model.Current2;
+    var isHr = Workflow.IsHr(Model.Me);
+}
+<div class="page-head">
+    <div>
+        <h1>@(Model.Me.Role == AccountRole.Applicant ? "人事への連絡" : "チャット")</h1>
+        <p class="sub">各スレッドは参加している連絡担当者だけが閲覧できます（人事の管理者であっても、参加していないスレッドは見られません）。</p>
+    </div>
+</div>
+@if (Model.Threads.Count == 0)
+{
+    <div class="card empty"><span class="empty-icon">✉</span>参加しているスレッドはまだありません。応募の受付後に、人事担当とのスレッドが自動で作成されます。</div>
+    return;
+}
+<div class="chat">
+    <nav class="chat-list" aria-label="スレッド一覧">
+        @foreach (var (th, unread, last) in Model.Threads)
+        {
+            <a href="/Chat/Thread/@th.Id" class="@(th.Id == t?.Id ? "on" : "")">
+                <div class="t-title"><span>@th.Title</span>@if (unread > 0) { <span class="pill-count">@unread</span> }</div>
+                @if (Model.Me.Role != AccountRole.Applicant) { <div class="t-sub">@th.Application?.ApplicationNo　@th.Application?.Employee?.Name</div> }
+                <div class="t-last">@(last is null ? "（まだメッセージはありません）" : last.Body.Length > 0 ? last.Body : "📎 " + last.AttachmentName)</div>
+            </a>
+        }
+    </nav>
+    @if (t is not null)
+    {
+        <section class="chat-pane" data-chat data-me="@Model.Me.Id" data-poll="/Chat/Thread/@t.Id?handler=Messages&id=@t.Id">
+            <div class="chat-head">
+                <div>
+                    <b>@t.Title</b> <span class="lock">🔒 参加者のみ</span>
+                    <div class="small muted">参加者: @string.Join("、", t.Participants.Select(p => p.Account!.DisplayName))</div>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="@Model.AppLink">申請を開く</a>
+            </div>
+            <div class="chat-msgs" aria-live="polite">
+                @if (Model.Messages.Count == 0) { <div class="empty">まだメッセージはありません。</div> }
+                @foreach (var m in Model.Messages)
+                {
+                    <div class="msg @(m.SenderId == Model.Me.Id ? "mine" : "")" data-id="@m.Id">
+                        <div>
+                            <div class="m-meta">@m.Sender?.DisplayName・@m.SentAt.ToString("M/d HH:mm")</div>
+                            <div class="bubble">@m.Body@if (m.AttachmentName is not null) { <br /><a class="attach" href="/Chat/Thread/@t.Id?handler=Attachment&messageId=@m.Id">📎 @m.AttachmentName</a> }</div>
+                        </div>
+                    </div>
+                }
+            </div>
+            <form method="post" enctype="multipart/form-data" class="chat-form">
+                <input type="hidden" name="id" value="@t.Id" />
+                <div>
+                    <label for="body" class="sr-only">メッセージ</label>
+                    <textarea id="body" name="body" placeholder="メッセージを入力（Ctrl + Enter で送信）" maxlength="4000"></textarea>
+                    <div class="small muted" style="margin-top:4px"><label for="file" style="display:inline;font-weight:400">📎 ファイルを添付:</label> <input id="file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx,.txt,.csv" /></div>
+                </div>
+                <button class="btn btn-primary">送信</button>
+            </form>
+        </section>
+    }
+</div>
+@if (t is not null && isHr)
+{
+    <details class="box" style="margin-top:16px">
+        <summary>参加者（連絡担当者）を変更する</summary>
+        <p class="small muted">外した人は、過去のメッセージも含めてこのスレッドを閲覧できなくなります。変更は変更履歴に記録されます。</p>
+        <div class="table-wrap"><table class="grid">
+            <thead><tr><th>参加者</th><th>役割</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var p in t.Participants)
+            {
+                <tr><td>@p.Account!.DisplayName</td><td>@Labels.Of(p.Account.Role)</td>
+                    <td class="right">@if (p.AccountId != Model.Me.Id) { <form method="post" asp-page-handler="Member" class="inline-form"><input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="accountId" value="@p.AccountId" /><input type="hidden" name="add" value="false" /><button class="btn btn-danger btn-sm" data-confirm="@p.Account.DisplayName さんをこのスレッドから外します。">外す</button></form> }</td></tr>
+            }
+            </tbody>
+        </table></div>
+        @if (Model.Candidates.Count > 0)
+        {
+            <form method="post" asp-page-handler="Member" class="btn-row" style="margin-top:10px">
+                <input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="add" value="true" />
+                <label for="accountId" class="sr-only">追加する人</label>
+                <select id="accountId" name="accountId" style="max-width:320px">@foreach (var c in Model.Candidates) { <option value="@c.Id">@c.DisplayName（@Labels.Of(c.Role)）</option> }</select>
+                <button class="btn btn-secondary">追加する</button>
+            </form>
+        }
+    </details>
+}

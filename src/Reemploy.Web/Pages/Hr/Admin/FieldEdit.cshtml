@@ -1,0 +1,85 @@
+@page
+@model Reemploy.Web.Pages.Hr.Admin.FieldEditModel
+@{
+    var f = Model.Field;
+    var isNew = Model.Id is null;
+    ViewData["Title"] = isNew ? "項目の追加" : $"項目の編集: {f.Label}";
+    ViewData["Crumbs"] = "設定 ／ 申請項目 ／ " + (isNew ? "追加" : f.Label);
+    var accesses = Enum.GetValues<FieldAccess>();
+}
+<div class="page-head">
+    <div><h1>@(isNew ? "項目の追加" : f.Label)</h1><p class="sub">@(f.Page == FormPage.Application ? "申請ページ" : "汎用ページ") の項目です。</p></div>
+    <a class="btn btn-secondary" href="/Hr/Admin/Forms">← 一覧へ</a>
+</div>
+<div class="split">
+    <form method="post" class="card">
+        <input type="hidden" name="Id" value="@Model.Id" /><input type="hidden" name="PageId" value="@Model.PageId" />
+        <h2>項目の定義</h2>
+        <div class="form-grid">
+            <div class="field"><label for="Label">表示名 <span class="req">必須</span></label><input id="Label" name="Label" value="@f.Label" maxlength="100" required /></div>
+            <div class="field"><label for="Key">キー（英小文字） <span class="req">必須</span></label><input id="Key" name="Key" value="@f.Key" maxlength="60" required pattern="[a-z][a-z0-9_]+" /></div>
+            <div class="field"><label for="Type">種類</label><select id="Type" name="Type">@foreach (var t in Enum.GetValues<FieldType>()) { <option value="@t" selected="@(f.Type == t)">@Labels.Of(t)</option> }</select></div>
+            <div class="field"><label for="GenericPageId">載せるページ</label><select id="GenericPageId" name="GenericPageId"><option value="">申請ページ</option>@foreach (var p in Model.Pages) { <option value="@p.Id" selected="@(f.GenericPageId == p.Id)">汎用: @p.Title</option> }</select></div>
+            <div class="field"><label for="Section">区分（申請ページのステップ名）</label><input id="Section" name="Section" value="@f.Section" list="sections" maxlength="40" /><datalist id="sections">@foreach (var s in Model.Sections) { <option value="@s"></option> }</datalist></div>
+            <div class="field"><label for="SortOrder">表示順</label><input id="SortOrder" name="SortOrder" type="number" value="@f.SortOrder" /></div>
+            <div class="field span-2"><label for="Options">選択肢（1 行に 1 つ）</label><textarea id="Options" name="Options" style="min-height:120px">@f.Options</textarea></div>
+            <div class="field"><label class="choice"><input type="checkbox" name="AllowOtherText" value="true" checked="@f.AllowOtherText" /> 「その他」と自由記述を加える</label></div>
+            <div class="field"><label class="choice"><input type="checkbox" name="Required" value="true" checked="@f.Required" /> 必須項目にする</label></div>
+            <div class="field"><label for="MinLength">最小文字数</label><input id="MinLength" name="MinLength" type="number" value="@f.MinLength" /></div>
+            <div class="field"><label for="MaxLength">最大文字数</label><input id="MaxLength" name="MaxLength" type="number" value="@f.MaxLength" /></div>
+            <div class="field"><label for="MinValue">最小値（数値）</label><input id="MinValue" name="MinValue" type="number" step="any" value="@f.MinValue" /></div>
+            <div class="field"><label for="MaxValue">最大値（数値）</label><input id="MaxValue" name="MaxValue" type="number" step="any" value="@f.MaxValue" /></div>
+            <div class="field"><label for="Pattern">入力形式（正規表現）</label><input id="Pattern" name="Pattern" value="@f.Pattern" placeholder="例: ^[0-9]{7}$" /></div>
+            <div class="field"><label for="PatternMessage">形式エラーの文言</label><input id="PatternMessage" name="PatternMessage" value="@f.PatternMessage" /></div>
+            <div class="field span-2"><label for="HelpText">説明文</label><input id="HelpText" name="HelpText" value="@f.HelpText" maxlength="500" /></div>
+            <div class="field span-2"><label for="Placeholder">入力例</label><input id="Placeholder" name="Placeholder" value="@f.Placeholder" maxlength="200" /></div>
+            <div class="field"><label class="choice"><input type="checkbox" name="IsSensitive" value="true" checked="@f.IsSensitive" /> 要配慮個人情報（閲覧を記録・既定で出力不可）</label></div>
+            <div class="field"><label class="choice"><input type="checkbox" name="IsActive" value="true" checked="@f.IsActive" /> 使用する</label></div>
+        </div>
+        <h3>役割ごとの既定の権限</h3>
+        <div class="inline-fields">
+            @foreach (var (name, label, val) in new[] { ("DefaultApplicant", "応募者", f.DefaultApplicant), ("DefaultDept", "受入部署", f.DefaultDept), ("DefaultHr", "人事", f.DefaultHr) })
+            {
+                <div class="field"><label for="@name">@label</label><select id="@name" name="@name">@foreach (var a in accesses) { <option value="@a" selected="@(val == a)">@Labels.Of(a)</option> }</select></div>
+            }
+        </div>
+        <p class="small muted">非表示＝項目自体を出さない／伏字＝入力の有無だけ分かる／閲覧＝見るだけ／編集＝入力できる</p>
+        <button class="btn btn-primary btn-lg">保存</button>
+    </form>
+    <div>
+        @if (!isNew)
+        {
+            <section class="card">
+                <h2>アカウント別の設定</h2>
+                <p class="small muted">役割の既定より優先します。「出力」は CSV・データ連携に含めてよいか、「履歴」は変更履歴で値を見てよいかです。</p>
+                @if (Model.Overrides.Count > 0)
+                {
+                    <div class="table-wrap" style="margin-bottom:12px"><table class="grid">
+                        <thead><tr><th>アカウント</th><th>権限</th><th>出力</th><th>履歴</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (var o in Model.Overrides)
+                        {
+                            <tr><td>@o.Account?.DisplayName<div class="small muted">@o.Note</div></td><td>@Labels.Of(o.Access)</td><td>@(o.CanExport ? "可" : "不可")</td><td>@(o.CanViewHistory ? "可" : "不可")</td>
+                                <td><form method="post" asp-page-handler="Override" asp-route-id="@Model.Id"><input type="hidden" name="accountId" value="@o.AccountId" /><input type="hidden" name="remove" value="true" /><button class="btn btn-ghost btn-sm">削除</button></form></td></tr>
+                        }
+                        </tbody>
+                    </table></div>
+                }
+                <form method="post" asp-page-handler="Override" asp-route-id="@Model.Id">
+                    <div class="field"><label for="accountId">アカウント</label><select id="accountId" name="accountId">@foreach (var a in Model.Accounts) { <option value="@a.Id">@a.DisplayName（@Labels.Of(a.Role)）</option> }</select></div>
+                    <div class="field"><label for="access">権限</label><select id="access" name="access">@foreach (var a in accesses) { <option value="@a">@Labels.Of(a)</option> }</select></div>
+                    <div class="btn-row" style="margin-bottom:12px">
+                        <label class="choice"><input type="checkbox" name="canExport" value="true" checked /> 出力してよい</label>
+                        <label class="choice"><input type="checkbox" name="canViewHistory" value="true" checked /> 履歴を見てよい</label>
+                    </div>
+                    <div class="field"><label for="note">メモ（根拠など）</label><input id="note" name="note" maxlength="200" /></div>
+                    <button class="btn btn-secondary">追加・更新</button>
+                </form>
+            </section>
+            <section class="card">
+                <h2>プレビュー</h2>
+                <partial name="_FieldInput" model="new FieldInputModel(f, null, new EffectiveAccess(FieldAccess.Edit, true, true, false), null)" />
+            </section>
+        }
+    </div>
+</div>

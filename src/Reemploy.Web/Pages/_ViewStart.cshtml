@@ -1,0 +1,3 @@
+@{
+    Layout = User.IsInRole("Hr") || User.IsInRole("HrAdmin") || User.IsInRole("Dept") ? "_Layout" : "_PortalLayout";
+}

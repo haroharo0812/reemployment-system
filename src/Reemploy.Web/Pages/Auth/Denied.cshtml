@@ -1,0 +1,8 @@
+@page "/Account/Denied"
+@model Reemploy.Web.Pages.Auth.DeniedModel
+@{ ViewData["Title"] = "権限がありません"; ViewData["Narrow"] = true; }
+<div class="card center" style="padding:48px">
+    <h1>この画面を表示する権限がありません</h1>
+    <p class="muted">ログインしているアカウントの役割では利用できない画面です。必要な場合は人事部の管理者にお問い合わせください。</p>
+    <a class="btn btn-primary" href="/">トップへ戻る</a>
+</div>

@@ -1,0 +1,61 @@
+@model Reemploy.Web.Pages.Hr.ApplicationModel
+@using System.Text.Json
+@{
+    // 項目の変更履歴は、その項目の「履歴の閲覧」権限がある場合だけ値を表示する
+    var fieldById = Model.Answers.Select(x => x.F).Concat(Model.GPages.SelectMany(p => p.Fields)).ToDictionary(f => f.Id);
+    string Describe(AuditLog l)
+    {
+        if (l.Entity == "FieldValue")
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(l.Changes);
+                var root = doc.RootElement;
+                int? fid = root.TryGetProperty("FieldDefinitionId", out var fe) && fe.ValueKind == JsonValueKind.Number ? fe.GetInt32() : null;
+                if (fid is { } id && fieldById.TryGetValue(id, out var f))
+                {
+                    var acc = Model.Policy.For(f);
+                    if (!acc.CanViewHistory || !acc.CanRead) return $"「{f.Label}」を変更（値は権限により非表示）";
+                    if (root.TryGetProperty("Value", out var v))
+                        return v.ValueKind == JsonValueKind.Object ? $"「{f.Label}」: {v.GetProperty("旧")} → {v.GetProperty("新")}" : $"「{f.Label}」: {v}";
+                    return $"「{f.Label}」を変更";
+                }
+                return "申請項目を変更（項目の権限がないため詳細は非表示）";
+            }
+            catch (JsonException) { return l.Changes; }
+        }
+        return l.Changes.Length > 600 ? l.Changes[..600] + "…" : l.Changes;
+    }
+    string ActionLabel(string a) => a switch
+    {
+        "CREATE" => "作成", "UPDATE" => "更新", "DELETE" => "削除", "VIEW_SENSITIVE" => "要配慮情報の閲覧", "DOC_VIEW" => "書類の閲覧",
+        "DOC_DOWNLOAD" => "書類の出力", "CHAT_CREATE" => "スレッド作成", "CHAT_ADD" => "チャット参加者追加", "CHAT_REMOVE" => "チャット参加者除外",
+        "CHAT_MEMBER" => "チャット参加者変更", "RECEIPT_BY_HR" => "受領の代理記録", _ => a,
+    };
+    string EntityLabel(string e) => e switch
+    {
+        "ReemployApplication" => "申請", "FieldValue" => "申請項目", "DeptReview" => "部署審査", "ConditionSet" => "勤務条件", "WageItem" => "賃金項目",
+        "ComplianceCheck" => "法令・規程チェック", "Memorandum" => "覚書", "MemorandumClause" => "覚書の条項", "IssuedDocument" => "書類",
+        "Renegotiation" => "再交渉", "Deadline" => "期限", "StatusHistory" => "状態", "ExplanationRecord" => "説明記録", "ChatThread" => "チャット", _ => e,
+    };
+}
+<section class="card">
+    <div class="card-head"><h2>変更履歴（この申請）</h2><span class="small muted">新しい順に最大 400 件。すべての変更・閲覧を改ざん検知付きで記録しています。</span></div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th class="nowrap">日時</th><th>操作者</th><th>操作</th><th>対象</th><th>内容</th></tr></thead>
+            <tbody>
+            @foreach (var l in Model.Audit)
+            {
+                <tr>
+                    <td class="nowrap small">@l.At.ToString("yyyy/MM/dd HH:mm:ss")</td>
+                    <td class="nowrap small">@l.ActorName</td>
+                    <td class="nowrap">@Ui.Badge(ActionLabel(l.Action), l.Action switch { "CREATE" => "green", "DELETE" => "red", "VIEW_SENSITIVE" => "orange", "UPDATE" => "blue", _ => "gray" }, true)</td>
+                    <td class="nowrap small">@EntityLabel(l.Entity) #@l.EntityKey</td>
+                    <td class="small" style="word-break:break-all">@Describe(l)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
