@@ -102,3 +102,12 @@ public enum WageType { Monthly = 1, Hourly = 2, Daily = 3 }
 public enum DutySameness { Same = 1, PartlyChanged = 2, Changed = 3 }
 
 public enum SocialInsurance { Enrolled = 1, NotEnrolled = 2 }
+
+/// <summary>受入部署への検討依頼の状態。</summary>
+public enum ConsiderationStatus
+{
+    Open = 0,          // 回答待ち
+    Considering = 1,   // 受入を検討する
+    Declined = 2,      // 受入困難
+    Withdrawn = 3,     // 人事が取下げ
+}

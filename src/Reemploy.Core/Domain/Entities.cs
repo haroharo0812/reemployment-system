@@ -710,3 +710,41 @@ public class Counter
     [Key, MaxLength(40)] public string Key { get; set; } = "";
     public int Value { get; set; }
 }
+
+// ───────────────────────── マッチング ─────────────────────────
+
+/// <summary>合う受入ポストが無い応募について、人事が受入部署へ送る検討依頼。</summary>
+public class ConsiderationRequest
+{
+    public int Id { get; set; }
+    public int ApplicationId { get; set; }
+    public ReemployApplication? Application { get; set; }
+    public int DepartmentId { get; set; }
+    public Department? Department { get; set; }
+    [MaxLength(4000)] public string Message { get; set; } = "";
+    public DateOnly DueDate { get; set; }
+    public int RequestedById { get; set; }
+    public Account? RequestedBy { get; set; }
+    public DateTime RequestedAt { get; set; }
+    public ConsiderationStatus Status { get; set; }
+    [MaxLength(2000)] public string Response { get; set; } = "";
+    public int? RespondedById { get; set; }
+    public Account? RespondedBy { get; set; }
+    public DateTime? RespondedAt { get; set; }
+}
+
+/// <summary>受入部署が、自部署のポストに合う応募者について人事へ伝えた受入の意向。</summary>
+public class DeptInterest
+{
+    public int Id { get; set; }
+    public int ApplicationId { get; set; }
+    public ReemployApplication? Application { get; set; }
+    public int? PostId { get; set; }
+    public AcceptancePost? Post { get; set; }
+    public int DepartmentId { get; set; }
+    public Department? Department { get; set; }
+    public int AccountId { get; set; }
+    public Account? Account { get; set; }
+    [MaxLength(1000)] public string Comment { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+}

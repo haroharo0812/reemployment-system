@@ -230,6 +230,22 @@ public static class Labels
         _ => s.ToString(),
     };
 
+    public static string Of(ConsiderationStatus s) => s switch
+    {
+        ConsiderationStatus.Open => "回答待ち",
+        ConsiderationStatus.Considering => "受入を検討する",
+        ConsiderationStatus.Declined => "受入困難",
+        _ => "取下げ",
+    };
+
+    public static string Tone(ConsiderationStatus s) => s switch
+    {
+        ConsiderationStatus.Open => "amber",
+        ConsiderationStatus.Considering => "green",
+        ConsiderationStatus.Declined => "red",
+        _ => "gray",
+    };
+
     public static string Yen(decimal v) => $"{v:#,0} 円";
 
     public static string Date(DateOnly d) => $"{d:yyyy年M月d日}";

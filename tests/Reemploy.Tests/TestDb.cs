@@ -21,6 +21,7 @@ public sealed class DbFixture : IAsyncLifetime
         await db.Database.MigrateAsync();
         await Seeder.SeedMastersAsync(db);
         await Seeder.SeedDemoAsync(db);
+        await Seeder.SeedMatchingDemoAsync(db);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;

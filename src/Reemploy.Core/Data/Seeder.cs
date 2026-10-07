@@ -369,4 +369,59 @@ public static class Seeder
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
+
+    /// <summary>
+    /// マッチング機能のデモ（合う受入ポストが無い応募者 2 名と、人事からの検討依頼 1 件）。
+    /// 既存のデモ DB にも後から足せるよう、対象の社員に応募が無いときだけ入れる。
+    /// </summary>
+    public static async Task SeedMatchingDemoAsync(AppDbContext db)
+    {
+        var chiba = await db.Accounts.Include(a => a.Employee).FirstOrDefaultAsync(a => a.LoginId == "10021840");
+        var tsuchiya = await db.Accounts.Include(a => a.Employee).FirstOrDefaultAsync(a => a.LoginId == "10021951");
+        if (chiba is null || tsuchiya is null) return;
+        if (await db.Applications.AnyAsync(a => a.ApplicantAccountId == chiba.Id || a.ApplicantAccountId == tsuchiya.Id)) return;
+        var p = await PolicySettings.LoadAsync(db);
+        var wf = new Workflow(db);
+
+        async Task<ReemployApplication?> Apply(Account acc, Dictionary<string, string?> answers)
+        {
+            if (db.Today < acc.Employee!.RetirementDate.AddDays(-p.Int("Reemploy.ApplyOpenDaysBefore"))) return null;
+            var app = await wf.GetOrCreateDraftAsync(acc);
+            await wf.SaveFieldsAsync(app.Id, acc, answers, FormPage.Application);
+            await wf.SaveApplicantChoicesAsync(app.Id, acc, null, null, true);
+            return await wf.SubmitAsync(app.Id, acc);
+        }
+
+        // 東京で週 3 日・短時間を希望。施設管理の経験 → 本社の募集は勤務形態・日数が合わない
+        var a1 = await Apply(chiba, new()
+        {
+            ["work_style"] = "短時間勤務（1日5〜6時間）", ["days_per_week"] = "3日", ["desired_location"] = "現在の勤務地", ["relocation"] = "現在の勤務地のみを希望",
+            ["desired_duties"] = "総務・庶務の経験を活かした事務支援（週 3 日程度）", ["career_summary"] = "総務部で庶務・備品管理・社内行事の運営を 20 年以上担当し、近年は施設の予約管理の仕組みづくりも行いました。",
+            ["strengths"] = "管理・調整業務\nその他:社内行事の運営", ["pc_skill"] = "日常業務で問題なく使える",
+            ["motivation"] = "家族の介護と両立しながら、これまでの経験を活かして部署の事務を支えたいです。",
+            ["health_consideration"] = "特になし", ["emergency_tel"] = "090-2345-6789", ["consent_privacy"] = "true",
+        });
+        // シンガポール駐在から帰任せず現地での継続を希望 → 海外拠点の募集が無い
+        await Apply(tsuchiya, new()
+        {
+            ["work_style"] = "フルタイム（週5日・1日7.5時間）", ["days_per_week"] = "5日", ["desired_location"] = "現在の勤務地", ["relocation"] = "現在の勤務地のみを希望",
+            ["desired_duties"] = "アジア地域の代理店開拓と現地スタッフの指導", ["career_summary"] = "海外事業部で東南アジアの販売網立ち上げを担当し、2018 年からシンガポール駐在員事務所長として現地法人との調整を行ってきました。",
+            ["strengths"] = "海外業務・語学\n顧客・取引先との関係維持", ["licenses"] = "TOEIC 900点", ["pc_skill"] = "日常業務で問題なく使える",
+            ["motivation"] = "現地の人脈を活かし、後任への引継ぎと新規代理店の開拓を続けたいです。",
+            ["health_consideration"] = "特になし", ["emergency_tel"] = "080-3456-7890", ["consent_privacy"] = "true",
+        });
+        // 千葉さんについて、人材開発センターへ検討依頼を送った状態にしておく
+        if (a1 is not null)
+        {
+            var hr = await db.Accounts.FirstAsync(a => a.Id == a1.HrOwnerId);
+            var tc = await db.Departments.FirstAsync(d => d.Code == "T800");
+            var cal = await new DeadlineService(db).CalendarAsync();
+            var due = cal.AddBusinessDays(db.Today, Math.Max(1, p.Int("Matching.RequestDueDays")));
+            var ms = new MatchingService(db);
+            var answers = await db.FieldValues.Where(v => v.ApplicationId == a1.Id).Join(db.Fields, v => v.FieldDefinitionId, f => f.Id, (v, f) => new { f.Key, v.Value }).ToDictionaryAsync(x => x.Key, x => x.Value);
+            var app = await db.Applications.Include(a => a.Employee!).ThenInclude(e => e.Department).FirstAsync(a => a.Id == a1.Id);
+            var (subject, body) = await ms.DraftRequestAsync(app, answers, due);
+            await ms.SendRequestsAsync(a1.Id, hr, [tc.Id], subject, body, due);
+        }
+    }
 }

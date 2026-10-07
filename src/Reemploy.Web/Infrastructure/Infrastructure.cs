@@ -172,7 +172,11 @@ public static class DbInitializer
         await EnsureAttachedAsync(db.Database.GetConnectionString()!, scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer"));
         await db.Database.MigrateAsync();
         await Seeder.SeedMastersAsync(db);
-        if (cfg.GetValue("Demo:Seed", true)) await Seeder.SeedDemoAsync(db);
+        if (cfg.GetValue("Demo:Seed", true))
+        {
+            await Seeder.SeedDemoAsync(db);
+            await Seeder.SeedMatchingDemoAsync(db);
+        }
     }
 
     /// <summary>

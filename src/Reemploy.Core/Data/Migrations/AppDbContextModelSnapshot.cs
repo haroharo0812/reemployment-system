@@ -717,6 +717,61 @@ namespace Reemploy.Core.Data.Migrations
                     b.ToTable("Conditions");
                 });
 
+            modelBuilder.Entity("Reemploy.Core.Domain.ConsiderationRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RequestedById")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RespondedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Response")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex("RespondedById");
+
+                    b.HasIndex("ApplicationId", "DepartmentId");
+
+                    b.ToTable("ConsiderationRequests");
+                });
+
             modelBuilder.Entity("Reemploy.Core.Domain.Counter", b =>
                 {
                     b.Property<string>("Key")
@@ -861,6 +916,47 @@ namespace Reemploy.Core.Data.Migrations
                     b.HasIndex("ParentId");
 
                     b.ToTable("Departments");
+                });
+
+            modelBuilder.Entity("Reemploy.Core.Domain.DeptInterest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PostId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("PostId");
+
+                    b.HasIndex("ApplicationId", "DepartmentId");
+
+                    b.ToTable("DeptInterests");
                 });
 
             modelBuilder.Entity("Reemploy.Core.Domain.DeptReview", b =>
@@ -2170,6 +2266,40 @@ namespace Reemploy.Core.Data.Migrations
                     b.Navigation("Location");
                 });
 
+            modelBuilder.Entity("Reemploy.Core.Domain.ConsiderationRequest", b =>
+                {
+                    b.HasOne("Reemploy.Core.Domain.ReemployApplication", "Application")
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Reemploy.Core.Domain.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Reemploy.Core.Domain.Account", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Reemploy.Core.Domain.Account", "RespondedBy")
+                        .WithMany()
+                        .HasForeignKey("RespondedById")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Application");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("RequestedBy");
+
+                    b.Navigation("RespondedBy");
+                });
+
             modelBuilder.Entity("Reemploy.Core.Domain.Deadline", b =>
                 {
                     b.HasOne("Reemploy.Core.Domain.ReemployApplication", "Application")
@@ -2195,6 +2325,40 @@ namespace Reemploy.Core.Data.Migrations
                     b.Navigation("Location");
 
                     b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Reemploy.Core.Domain.DeptInterest", b =>
+                {
+                    b.HasOne("Reemploy.Core.Domain.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Reemploy.Core.Domain.ReemployApplication", "Application")
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Reemploy.Core.Domain.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Reemploy.Core.Domain.AcceptancePost", "Post")
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Account");
+
+                    b.Navigation("Application");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("Post");
                 });
 
             modelBuilder.Entity("Reemploy.Core.Domain.DeptReview", b =>

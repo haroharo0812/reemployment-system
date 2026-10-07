@@ -306,5 +306,58 @@ public class WebTests(WebFixture fx)
         await using var db = fx.NewContext();
         Assert.True(await db.AuditLogs.CountAsync(l => l.Action == "LOGIN_FAIL" && l.ActorName == "hr.kobayashi") >= 5);
     }
+
+    [Fact]
+    public async Task マッチング画面は人事に3タブ表示され合わない一覧は部署に見せない()
+    {
+        var hr = await fx.LoginAsync("hradmin");
+        var matches = await Ok(hr, "/Hr/Matching");
+        Assert.Contains("合うポストがある", matches);
+        var nomatch = await Ok(hr, "/Hr/Matching?tab=nomatch");
+        Assert.Contains("土屋 康夫", nomatch);
+        Assert.Contains("検討依頼を送る", nomatch);
+        Assert.Contains("{{宛先部署}}", nomatch);
+        await Ok(hr, "/Hr/Matching?tab=requests");
+
+        var dept = await fx.LoginAsync("dev.takahashi");
+        var r = await dept.GetAsync("/Hr/Matching?tab=nomatch");
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.Contains("/Account/Denied", r.Headers.Location!.ToString());
+        var mine = await Ok(dept, "/Dept/Matching");
+        Assert.DoesNotContain("土屋 康夫", mine);
+        Assert.DoesNotContain("配慮を希望する内容", mine);
+    }
+
+    [Fact]
+    public async Task 人事が画面から検討依頼を送り部署が画面で回答できる()
+    {
+        await using var db = fx.NewContext();
+        var app = await db.Applications.Include(a => a.Employee).FirstAsync(a => a.Employee!.EmployeeNo == "10021951");
+        var qa = await db.Departments.FirstAsync(d => d.Code == "E410");
+        var hr = await fx.LoginAsync("hradmin");
+        var res = await PostAsync(hr, "/Hr/Matching?tab=nomatch", "/Hr/Matching?handler=Send", new()
+        {
+            ["applicationId"] = app.Id.ToString(), ["departmentIds"] = qa.Id.ToString(),
+            ["subject"] = "【再雇用】受入のご検討のお願い", ["message"] = "{{宛先部署}} ご担当者様\n海外品質監査での受入をご検討ください。",
+            ["due"] = DateTime.Today.AddDays(5).ToString("yyyy-MM-dd"),
+        });
+        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+        var req = await db.ConsiderationRequests.FirstAsync(r => r.ApplicationId == app.Id && r.DepartmentId == qa.Id);
+        Assert.StartsWith(qa.Name, req.Message);
+
+        // 他部署には見えず、依頼先の部署には見える
+        var dev = await fx.LoginAsync("dev.takahashi");
+        Assert.DoesNotContain("海外品質監査での受入", await Ok(dev, "/Dept/Matching?tab=requests"));
+        var qaHead = await fx.LoginAsync("qa.watanabe");
+        Assert.Contains("海外品質監査での受入", await Ok(qaHead, "/Dept/Matching?tab=requests"));
+        res = await PostAsync(qaHead, "/Dept/Matching?tab=requests", "/Dept/Matching?handler=Respond", new()
+        {
+            ["requestId"] = req.Id.ToString(), ["consider"] = "true", ["response"] = "検討します",
+        });
+        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+        db.ChangeTracker.Clear();
+        Assert.Equal(ConsiderationStatus.Considering, (await db.ConsiderationRequests.FirstAsync(r => r.Id == req.Id)).Status);
+        Assert.Contains("この部署で審査を依頼", await Ok(hr, "/Hr/Matching?tab=requests"));
+    }
 }
 

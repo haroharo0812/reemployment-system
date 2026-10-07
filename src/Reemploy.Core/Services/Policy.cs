@@ -41,6 +41,8 @@ public sealed class PolicySettings
         ("Law.BenefitThresholdPercent", "75", "高年齢雇用継続給付の対象となる賃金低下率（60 歳到達時の何%未満）", "法令"),
         ("Law.PensionStopThreshold", "650000", "在職老齢年金の支給停止調整額（円、2026-04-01 以降）", "法令"),
         ("Law.RetentionYears", "5", "雇入れ書類の保存年数（労基法 109 条は 5 年、経過措置で当分 3 年。社内は長い方で運用）", "法令"),
+        ("Matching.Threshold", "60", "応募内容と受入ポストを「合う」と判定する点数の下限（100 点満点。本人が選んだ希望ポストは点数に関係なく合うとみなす）", "マッチング"),
+        ("Matching.RequestDueDays", "5", "受入部署への検討依頼の回答期限（営業日）", "マッチング"),
         ("App.BaseUrl", "http://localhost:5300", "メール本文に載せるシステムの URL", "システム"),
         ("Mail.From", "jinji-reemploy@example.co.jp", "送信元メールアドレス", "システム"),
         ("Chat.MaxAttachmentMB", "5", "チャット添付ファイルの上限（MB）", "システム"),

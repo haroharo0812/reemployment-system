@@ -1,0 +1,106 @@
+@page
+@model Reemploy.Web.Pages.Dept.MatchingModel
+@{
+    ViewData["Title"] = "マッチング・検討依頼";
+    ViewData["Crumbs"] = "受入部署 ／ マッチング・検討依頼";
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    var open = Model.Requests.Count(r => r.Status == ConsiderationStatus.Open);
+}
+<div class="page-head">
+    <div>
+        <h1>マッチング・検討依頼</h1>
+        <p class="sub">@Model.Me.Department?.Name の受入ポストに合う応募者と、人事部からの受入の検討依頼です。</p>
+    </div>
+    <a class="btn btn-secondary" href="/Dept/Posts">受入ポストを確認・登録</a>
+</div>
+<nav class="tabs" aria-label="表示の切り替え">
+    <a href="?tab=matches" class="@(Model.Tab == "matches" ? "on" : "")">自部署のポストに合う応募者（@Model.Rows.Count）</a>
+    <a href="?tab=requests" class="@(Model.Tab == "requests" ? "on" : "")">人事からの検討依頼 @if (open > 0) { <span class="pill-count">@open</span> }</a>
+</nav>
+
+@if (Model.Tab == "requests")
+{
+    @if (Model.Requests.Count == 0) { <div class="card empty"><span class="empty-icon">✉</span>人事部からの検討依頼はありません。</div> }
+    @foreach (var r in Model.Requests)
+    {
+        var app = r.Application!;
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h2 style="margin:0">@app.Employee?.Name <span class="small muted">@app.ApplicationNo</span></h2>
+                    <div class="small muted">現所属 @app.Employee?.Department?.Name ／ 定年 @Labels.Date(app.RetirementDate) ／ 依頼 @r.RequestedBy?.DisplayName @Labels.DateTimeText(r.RequestedAt)</div>
+                </div>
+                <div style="text-align:right">@Ui.Badge(Labels.Of(r.Status), Labels.Tone(r.Status))@if (r.Status == ConsiderationStatus.Open) { <div class="small">回答期限 @Ui.Due(r.DueDate, today)</div> }</div>
+            </div>
+            <div class="split">
+                <div>
+                    <h3 style="margin-top:0">人事部からの依頼</h3>
+                    <pre style="white-space:pre-wrap;font-family:inherit;background:#f7f9fc;padding:14px;border-radius:10px;margin:0">@r.Message</pre>
+                </div>
+                <div>
+                    <h3 style="margin-top:0">応募内容（抜粋）</h3>
+                    <dl class="kv" style="grid-template-columns:130px 1fr">@foreach (var (l, v) in Model.Summaries.GetValueOrDefault(app.Id) ?? []) { <dt>@l</dt><dd>@v</dd> }</dl>
+                    @if (r.Status == ConsiderationStatus.Open)
+                    {
+                        <form method="post" asp-page-handler="Respond" style="margin-top:14px">
+                            <input type="hidden" name="requestId" value="@r.Id" />
+                            <div class="field"><label for="resp_@r.Id">回答（任意。受入困難の場合は理由を必ず記入）</label><textarea id="resp_@r.Id" name="response" data-max="2000" placeholder="例: 品質保証の書類整備で週 3 日の業務を切り出せます。面談を希望します。"></textarea></div>
+                            <div class="btn-row">
+                                <button class="btn btn-success" name="consider" value="true" data-confirm="「受入を検討する」と回答します。">受入を検討する</button>
+                                <button class="btn btn-danger" name="consider" value="false" data-confirm="「受入困難」と回答します。">受入困難</button>
+                            </div>
+                        </form>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info" style="margin-top:14px">@r.RespondedBy?.DisplayName が @Labels.DateTimeText(r.RespondedAt) に回答済み。@r.Response</div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+}
+else
+{
+    @if (Model.Rows.Count == 0) { <div class="card empty"><span class="empty-icon">🔍</span>自部署の募集中ポストに合う応募者はいません。</div> }
+    else
+    {
+        <p class="small muted">応募内容は、受入部署に表示が許された項目だけを表示しています（健康情報などは表示しません）。審査の依頼は人事部が行います。</p>
+        @foreach (var (a, m) in Model.Rows)
+        {
+            var app = a.App;
+            var mine = app.AssignedDepartmentId == Model.Me.DepartmentId;
+            var told = Model.MyInterests.Any(i => i.ApplicationId == app.Id);
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2 style="margin:0">@app.Employee!.Name <span class="small muted">@app.ApplicationNo</span></h2>
+                        <div class="small muted">現所属 @app.Employee.Department?.Name ／ 定年 @Labels.Date(app.RetirementDate)</div>
+                    </div>
+                    <div style="text-align:right"><div class="small muted">合うポスト</div><b>@m.Post.Title</b> <span class="badge tone-blue plain">@m.Score 点</span></div>
+                </div>
+                <div class="split">
+                    <div>
+                        <dl class="kv" style="grid-template-columns:130px 1fr">@foreach (var (l, v) in Model.Summaries.GetValueOrDefault(app.Id) ?? []) { <dt>@l</dt><dd>@v</dd> }</dl>
+                    </div>
+                    <div>
+                        <h3 style="margin-top:0">一致の内訳</h3>
+                        @foreach (var f in m.Factors) { <div class="small" style="margin-bottom:4px"><span class="badge tone-@f.Tone plain" style="min-width:76px;justify-content:center">@f.Item</span> @f.Detail</div> }
+                        <div style="margin-top:14px">
+                            @if (mine) { <div class="alert alert-info">自部署で審査中です。<a href="/Dept/Review/@app.Id">審査画面を開く</a></div> }
+                            else if (told) { <div class="alert alert-success">受入の意向を人事部に伝えています。</div> }
+                            else
+                            {
+                                <form method="post" asp-page-handler="Interest">
+                                    <input type="hidden" name="applicationId" value="@app.Id" /><input type="hidden" name="postId" value="@m.Post.Id" />
+                                    <div class="field"><label for="c_@app.Id">人事部へのコメント（任意）</label><input id="c_@app.Id" name="comment" maxlength="1000" placeholder="例: 来月から受入可能です。面談を希望します。" /></div>
+                                    <button class="btn btn-primary" data-confirm="この応募者を受け入れたい意向を人事部に伝えます。">受入の意向を人事部に伝える</button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </section>
+        }
+    }
+}

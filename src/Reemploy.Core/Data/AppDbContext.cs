@@ -63,6 +63,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IActorContext?
     public DbSet<MemorandumClause> MemorandumClauses => Set<MemorandumClause>();
     public DbSet<IssuedDocument> Documents => Set<IssuedDocument>();
     public DbSet<Renegotiation> Renegotiations => Set<Renegotiation>();
+    public DbSet<ConsiderationRequest> ConsiderationRequests => Set<ConsiderationRequest>();
+    public DbSet<DeptInterest> DeptInterests => Set<DeptInterest>();
     public DbSet<Deadline> Deadlines => Set<Deadline>();
     public DbSet<DeadlineRule> DeadlineRules => Set<DeadlineRule>();
     public DbSet<CompanyHoliday> Holidays => Set<CompanyHoliday>();
@@ -135,6 +137,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IActorContext?
         b.Entity<Memorandum>().HasOne(x => x.ConditionSet).WithMany().HasForeignKey(x => x.ConditionSetId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<IssuedDocument>().HasIndex(x => x.DocNo).IsUnique();
         b.Entity<Renegotiation>().HasOne(x => x.RequestedBy).WithMany().HasForeignKey(x => x.RequestedById).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ConsiderationRequest>(e =>
+        {
+            e.HasIndex(x => new { x.ApplicationId, x.DepartmentId });
+            e.HasOne(x => x.Application).WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.RequestedBy).WithMany().HasForeignKey(x => x.RequestedById).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.RespondedBy).WithMany().HasForeignKey(x => x.RespondedById).OnDelete(DeleteBehavior.NoAction);
+        });
+        b.Entity<DeptInterest>(e =>
+        {
+            e.HasIndex(x => new { x.ApplicationId, x.DepartmentId });
+            e.HasOne(x => x.Application).WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.NoAction);
+        });
         b.Entity<Deadline>().HasIndex(x => new { x.ApplicationId, x.Stage }).IsUnique();
         b.Entity<CompanyHoliday>().HasIndex(x => x.Date).IsUnique();
         b.Entity<StatusHistory>().HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorId).OnDelete(DeleteBehavior.NoAction);

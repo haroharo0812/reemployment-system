@@ -1,0 +1,168 @@
+@page
+@model Reemploy.Web.Pages.Hr.MatchingModel
+@{
+    ViewData["Title"] = "マッチング";
+    ViewData["Crumbs"] = "人事 ／ マッチング";
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    var rows = Model.MatchRows;
+    var noMatch = Model.NoMatch;
+    var openReq = Model.Requests.Count(r => r.Status == ConsiderationStatus.Open);
+    var answered = Model.Requests.Count(r => r.Status == ConsiderationStatus.Considering && Model.Evaluations.Any(e => e.App.Id == r.ApplicationId && e.App.AssignedDepartmentId != r.DepartmentId));
+}
+<div class="page-head">
+    <div>
+        <h1>マッチング</h1>
+        <p class="sub">部署審査中〜人事確認中の応募について、応募内容（勤務形態・週の日数・勤務地と転居の可否・強みと経験・希望ポスト）と募集中の受入ポストを照合しています。@Model.Threshold 点以上、または本人が選んだ希望ポストを「合う」としています。</p>
+    </div>
+</div>
+<div class="kpis">
+    <a class="kpi" href="?tab=matches"><div class="k-label">合うポストがある応募者</div><div class="k-value">@Model.Evaluations.Count(e => e.HasMatch)</div><div class="k-note">組合せ @rows.Count 件</div></a>
+    <a class="kpi @(noMatch.Count > 0 ? "alert-amber" : "")" href="?tab=nomatch"><div class="k-label">合うポストが無い応募者</div><div class="k-value">@noMatch.Count</div><div class="k-note">人事のみに表示</div></a>
+    <a class="kpi" href="?tab=requests"><div class="k-label">検討依頼 回答待ち</div><div class="k-value">@openReq</div><div class="k-note">受入部署からの回答</div></a>
+    <a class="kpi @(answered > 0 ? "alert-amber" : "")" href="?tab=requests"><div class="k-label">「検討する」の回答</div><div class="k-value">@answered</div><div class="k-note">審査依頼に進められる</div></a>
+</div>
+<nav class="tabs" aria-label="表示の切り替え">
+    <a href="?tab=matches" class="@(Model.Tab == "matches" ? "on" : "")">合うポストがある（@rows.Count）</a>
+    <a href="?tab=nomatch" class="@(Model.Tab == "nomatch" ? "on" : "")">合うポストが無い（@noMatch.Count）</a>
+    <a href="?tab=requests" class="@(Model.Tab == "requests" ? "on" : "")">検討依頼の状況（@Model.Requests.Count）</a>
+</nav>
+
+@if (Model.Tab == "matches")
+{
+    @if (rows.Count == 0) { <div class="card empty"><span class="empty-icon">🔍</span>合う組合せはありません。</div> }
+    else
+    {
+        <p class="small muted">同じ一覧が、各ポストの受入部署にも（自部署のポストの分だけ）表示されています。受入部署から寄せられた受入の意向も表示します。</p>
+        <div class="table-wrap">
+            <table class="grid">
+                <thead><tr><th>応募者</th><th>状態・現在の受入部署</th><th class="col-dept">合うポスト</th><th class="num">点数</th><th style="min-width:260px">一致の内訳</th><th>部署の意向</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var (a, m) in rows)
+                {
+                    var app = a.App;
+                    var same = app.AssignedDepartmentId == m.Post.DepartmentId;
+                    var interest = Model.Interests.FirstOrDefault(i => i.ApplicationId == app.Id && i.DepartmentId == m.Post.DepartmentId);
+                    <tr>
+                        <td class="nowrap"><a href="/Hr/Application/@app.Id"><b>@app.Employee!.Name</b></a><div class="small muted">@app.ApplicationNo ／ @app.Employee.Department?.Name</div><div class="small muted">定年 @app.RetirementDate.ToString("yyyy/MM/dd")</div></td>
+                        <td>@Ui.Status(app.Status)<div class="small">@(app.AssignedDepartment?.Name ?? "—")</div></td>
+                        <td><b>@m.Post.Title</b><div class="small muted">@m.Post.Department?.Name ／ @m.Post.Location?.Name</div></td>
+                        <td class="num"><b style="font-size:1.1rem">@m.Score</b></td>
+                        <td>@foreach (var f in m.Factors) { <div class="small"><span class="badge tone-@f.Tone plain" style="min-width:76px;justify-content:center">@f.Item</span> @f.Detail</div> }</td>
+                        <td class="small">@if (interest is not null) { @Ui.Badge("受入の意向あり", "green") <div>@interest.Account?.DisplayName @interest.CreatedAt.ToString("M/d")</div> @if (!string.IsNullOrEmpty(interest.Comment)) { <div class="muted">「@interest.Comment」</div> } } else { <span class="muted">—</span> }</td>
+                        <td class="nowrap">
+                            @if (same) { @Ui.Badge("この部署で審査中", "blue", true) }
+                            else
+                            {
+                                <form method="post" asp-page-handler="Assign" class="inline-form">
+                                    <input type="hidden" name="applicationId" value="@app.Id" /><input type="hidden" name="postId" value="@m.Post.Id" /><input type="hidden" name="Tab" value="matches" />
+                                    <button class="btn btn-secondary btn-sm" data-confirm="受入部署を @m.Post.Department?.Name に変更し、審査を依頼します。現在の受入部署の審査は終わります。">この部署で審査を依頼</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+else if (Model.Tab == "nomatch")
+{
+    <div class="alert alert-info"><div>この一覧は人事部だけに表示されます。依頼文は既定文「受入部署への検討依頼」から作られます。送信前に自由に書き換えられます。<b>{{宛先部署}}</b> は各部署名に、<b>{{回答期限}}</b> は下で選んだ回答期限に、送信時に置き換わります。</div></div>
+    @if (noMatch.Count == 0) { <div class="card empty"><span class="empty-icon">✓</span>合うポストが無い応募者はいません。</div> }
+    @foreach (var a in noMatch)
+    {
+        var app = a.App;
+        var near = a.Nearest;
+        var (subject, body) = Model.Drafts.GetValueOrDefault(app.Id);
+        var reqs = Model.Requests.Where(r => r.ApplicationId == app.Id).ToList();
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h2 style="margin:0"><a href="/Hr/Application/@app.Id">@app.Employee!.Name</a> <span class="small muted">@app.ApplicationNo</span></h2>
+                    <div class="small muted">現所属 @app.Employee.Department?.Name ／ 勤務地 @app.Employee.Location?.Name ／ 定年 @Labels.Date(app.RetirementDate) ／ 現在の受入部署 @(app.AssignedDepartment?.Name ?? "—")</div>
+                </div>
+                @Ui.Status(app.Status)
+            </div>
+            <div class="split">
+                <div>
+                    <dl class="kv" style="grid-template-columns:140px 1fr">
+                        <dt>勤務形態</dt><dd>@Model.Answer(a, "work_style")（@Model.Answer(a, "days_per_week")）</dd>
+                        <dt>勤務地</dt><dd>@Model.Answer(a, "desired_location")（@Model.Answer(a, "relocation")）</dd>
+                        <dt>強み</dt><dd>@Model.Answer(a, "strengths")</dd>
+                        <dt>希望する業務</dt><dd>@Model.Answer(a, "desired_duties")</dd>
+                    </dl>
+                    @if (near is not null)
+                    {
+                        <h3>最も近いポスト: @near.Post.Title（@near.Post.Department?.Name）@near.Score 点</h3>
+                        @foreach (var f in near.Factors) { <div class="small"><span class="badge tone-@f.Tone plain" style="min-width:76px;justify-content:center">@f.Item</span> @f.Detail</div> }
+                    }
+                    @if (reqs.Count > 0)
+                    {
+                        <h3>これまでの検討依頼</h3>
+                        @foreach (var r in reqs) { <div class="small">@r.Department?.Name：@Ui.Badge(Labels.Of(r.Status), Labels.Tone(r.Status), true) @r.RequestedAt.ToString("M/d") @(string.IsNullOrEmpty(r.Response) ? "" : "「" + r.Response + "」")</div> }
+                    }
+                </div>
+                <form method="post" asp-page-handler="Send">
+                    <input type="hidden" name="applicationId" value="@app.Id" />
+                    <fieldset style="border:0;padding:0;margin:0 0 12px">
+                        <legend class="label">依頼先の受入部署</legend>
+                        <div class="choice-grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">
+                            @foreach (var d in Model.Departments)
+                            {
+                                var open = reqs.Any(r => r.DepartmentId == d.Id && r.Status == ConsiderationStatus.Open);
+                                var members = Model.DeptMemberCounts.GetValueOrDefault(d.Id);
+                                <label class="choice" style="min-height:44px;padding:8px 12px"><input type="checkbox" name="departmentIds" value="@d.Id" disabled="@(open || members == 0)" checked="@(near?.Post.DepartmentId == d.Id && !open && members > 0)" /> <span class="small">@d.Name@(open ? "（回答待ち）" : members == 0 ? "（担当者なし）" : near?.Post.DepartmentId == d.Id ? "（近いポストあり）" : "")</span></label>
+                            }
+                        </div>
+                    </fieldset>
+                    <div class="field"><label for="sub_@app.Id">件名</label><input id="sub_@app.Id" name="subject" value="@subject" maxlength="200" /></div>
+                    <div class="field"><label for="msg_@app.Id">依頼文（送信前に編集できます）</label><textarea id="msg_@app.Id" name="message" style="min-height:300px" data-max="4000">@body</textarea></div>
+                    <div class="btn-row">
+                        <label for="due_@app.Id" class="small">回答期限</label><input id="due_@app.Id" name="due" type="date" value="@Model.DefaultDue.ToString("yyyy-MM-dd")" style="width:auto" />
+                        <button class="btn btn-primary" data-confirm="選んだ受入部署へ検討依頼を送ります（各部署のメンバーに通知とメールが届きます）。">検討依頼を送る</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    }
+}
+else
+{
+    @if (Model.Requests.Count == 0) { <div class="card empty">検討依頼はまだありません。</div> }
+    else
+    {
+        <div class="table-wrap">
+            <table class="grid">
+                <thead><tr><th>応募者</th><th class="col-dept">依頼先</th><th>依頼</th><th>回答期限</th><th>状態</th><th style="min-width:240px">回答</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Requests)
+                {
+                    var app = r.Application!;
+                    var eval = Model.Evaluations.FirstOrDefault(e => e.App.Id == app.Id);
+                    <tr>
+                        <td class="nowrap"><a href="/Hr/Application/@app.Id"><b>@app.Employee?.Name</b></a><div class="small muted">@app.ApplicationNo</div></td>
+                        <td>@r.Department?.Name</td>
+                        <td class="small nowrap">@r.RequestedBy?.DisplayName<br />@Labels.DateTimeText(r.RequestedAt)
+                            <details><summary style="cursor:pointer;color:var(--brand-2)">依頼文</summary><pre class="small" style="white-space:pre-wrap;font-family:inherit;max-width:420px">@r.Message</pre></details></td>
+                        <td>@(r.Status == ConsiderationStatus.Open ? Ui.Due(r.DueDate, today) : new Microsoft.AspNetCore.Html.HtmlString(r.DueDate.ToString("M/d")))</td>
+                        <td>@Ui.Badge(Labels.Of(r.Status), Labels.Tone(r.Status))</td>
+                        <td class="small">@if (r.RespondedAt is not null && r.Status != ConsiderationStatus.Withdrawn) { <div>@r.RespondedBy?.DisplayName @Labels.DateTimeText(r.RespondedAt)</div> <div>@r.Response</div> }</td>
+                        <td class="nowrap">
+                            @if (r.Status == ConsiderationStatus.Open)
+                            {
+                                <form method="post" asp-page-handler="Withdraw" class="inline-form"><input type="hidden" name="requestId" value="@r.Id" /><button class="btn btn-ghost btn-sm" data-confirm="この検討依頼を取り下げます。">取り下げ</button></form>
+                            }
+                            else if (r.Status == ConsiderationStatus.Considering && eval is not null && app.AssignedDepartmentId != r.DepartmentId)
+                            {
+                                <form method="post" asp-page-handler="AssignDept" class="inline-form"><input type="hidden" name="applicationId" value="@app.Id" /><input type="hidden" name="departmentId" value="@r.DepartmentId" /><button class="btn btn-primary btn-sm" data-confirm="受入部署を @r.Department?.Name に変更し、審査を依頼します。">この部署で審査を依頼</button></form>
+                            }
+                            else if (app.AssignedDepartmentId == r.DepartmentId) { @Ui.Badge("この部署で審査中", "blue", true) }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+}

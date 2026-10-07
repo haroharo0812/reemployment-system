@@ -8,6 +8,9 @@
     var p = await PolicySettings.LoadAsync(Db);
     var isHr = me is not null && Workflow.IsHr(me);
     var isAdmin = me?.Role == AccountRole.HrAdmin;
+    var openRequests = me?.Role == AccountRole.Dept
+        ? await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(Db.ConsiderationRequests, r => r.DepartmentId == me.DepartmentId && r.Status == ConsiderationStatus.Open)
+        : 0;
 }
 @functions {
     string Act(string prefix, bool exact = false)
@@ -40,6 +43,7 @@
             <div class="nav">
                 <a href="/Hr" class="@Act("/Hr", true)"><span class="ico">◎</span>ダッシュボード</a>
                 <a href="/Hr/Applications" class="@Act("/Hr/Application")"><span class="ico">≡</span>申請一覧・状況</a>
+                <a href="/Hr/Matching" class="@Act("/Hr/Matching")"><span class="ico">⇆</span>マッチング</a>
                 <a href="/Chat" class="@Act("/Chat")"><span class="ico">✉</span>チャット @if (chatUnread > 0) { <span class="count pill-count">@chatUnread</span> }</a>
                 <a href="/Hr/Employees" class="@Act("/Hr/Employees")"><span class="ico">👤</span>社員・定年予定者</a>
                 <a href="/Hr/Automation" class="@Act("/Hr/Automation")"><span class="ico">⟳</span>通知・催促・自動化</a>
@@ -65,6 +69,7 @@
             <div class="nav-group">受入部署</div>
             <div class="nav">
                 <a href="/Dept" class="@Act("/Dept", true)@Act("/Dept/Review")"><span class="ico">≡</span>審査・受入一覧</a>
+                <a href="/Dept/Matching" class="@Act("/Dept/Matching")"><span class="ico">⇆</span>マッチング・検討依頼 @if (openRequests > 0) { <span class="count pill-count">@openRequests</span> }</a>
                 <a href="/Dept/Posts" class="@Act("/Dept/Posts")"><span class="ico">＋</span>受入ポスト</a>
                 <a href="/Chat" class="@Act("/Chat")"><span class="ico">✉</span>チャット @if (chatUnread > 0) { <span class="count pill-count">@chatUnread</span> }</a>
             </div>
