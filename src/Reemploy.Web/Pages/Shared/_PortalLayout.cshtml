@@ -17,6 +17,7 @@
     <title>@ViewData["Title"] | 再雇用制度 応募・確認ページ</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @if (Context.RequestServices.GetRequiredService<IConfiguration>().GetValue("Demo:ScreenshotMode", false)) { <style>.portal{min-height:0}</style> }
 </head>
 <body class="portal">
 <a class="skip-link" href="#main">本文へ移動</a>

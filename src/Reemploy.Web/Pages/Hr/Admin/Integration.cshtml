@@ -61,6 +61,26 @@ POST @baseUrl/api/v1/employees   （JSON 配列で社員マスタを更新）</p
     </div>
     <div>
         <section class="card">
+            <div class="card-head"><h2>Microsoft Entra ID 連携（シングルサインオン）</h2>@(Model.Entra.IsConfigured ? Ui.Badge("有効", "green") : Model.Entra.Enabled ? Ui.Badge("設定不足のため無効", "red") : Ui.Badge("無効", "gray"))</div>
+            <dl class="kv" style="grid-template-columns:150px 1fr">
+                <dt>テナント ID</dt><dd class="mono">@(string.IsNullOrEmpty(Model.Entra.TenantId) ? "（未設定）" : Model.Entra.TenantId)</dd>
+                <dt>クライアント ID</dt><dd class="mono">@(string.IsNullOrEmpty(Model.Entra.ClientId) ? "（未設定）" : Model.Entra.ClientId)</dd>
+                <dt>シークレット</dt><dd>@(string.IsNullOrEmpty(Model.Entra.ClientSecret) ? "（未設定）" : "設定済み（表示しません）")</dd>
+                <dt>リダイレクト URI</dt><dd class="mono">@baseUrl@Model.Entra.CallbackPath</dd>
+                <dt>パスワードログイン</dt><dd>@(Model.Entra.AllowPasswordLogin ? "併用する" : "使わない（管理者は /Account/Login?local=1）")</dd>
+                <dt>紐付け済み</dt><dd>@Model.EntraLinked 件 ／ 有効なアカウント @Model.EntraTargets 件</dd>
+            </dl>
+            <details class="box" style="margin-top:12px"><summary>設定の手順</summary>
+                <ol class="small">
+                    <li>Microsoft Entra 管理センター › アプリの登録 › 新規登録。サポートされるアカウントは「この組織ディレクトリのみ」、リダイレクト URI は「Web」で上の URI を登録する。</li>
+                    <li>証明書とシークレット › 新しいクライアントシークレットを作成し、値を控える。</li>
+                    <li>API のアクセス許可は既定の Microsoft Graph「User.Read」（委任）のまま。トークン構成で省略可能な要求「email」を追加すると照合が確実になる。</li>
+                    <li><code>appsettings.json</code> の <code>EntraId</code> に <code>Enabled=true</code>・<code>TenantId</code>・<code>ClientId</code> を設定し、シークレットは環境変数 <code>EntraId__ClientSecret</code>（またはユーザーシークレット）で渡して再起動する。</li>
+                    <li>利用者は初回サインイン時に、このシステムに登録されたメールアドレス（社員マスタ・アカウント）と Entra ID のメールアドレス（email／UPN）で自動的に紐付く。役割と項目の権限はこのシステムのアカウントの設定を使う。</li>
+                </ol>
+            </details>
+        </section>
+        <section class="card">
             <h2>CSV 出力</h2>
             <form method="post" asp-page-handler="Contracts">
                 <div class="field"><label for="from">締結済み契約データ（給与・社会保険手続用）: 開始日がこの日以降</label><input id="from" name="from" type="date" /></div>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>再雇用制度管理システム 機能説明書</title>
+<style>
+@page { size: A4; margin: 14mm 13mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif; color: #1a2332; font-size: 10pt; line-height: 1.7; margin: 0; }
+.cover { height: 265mm; display: flex; flex-direction: column; justify-content: space-between; padding: 30mm 14mm 14mm; background: linear-gradient(150deg, #14264a, #2b56a3); color: #fff; border-radius: 4mm; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cover h1 { font-size: 22pt; margin: 0 0 6mm; letter-spacing: .06em; }
+.cover p { color: #dbe4f5; font-size: 11pt; margin: 0; }
+.cover .meta { font-size: 9.5pt; color: #c9d5ee; line-height: 1.9; }
+.cover .mark { width: 18mm; height: 18mm; border-radius: 5mm; background: linear-gradient(135deg, #c99a52, #8d6328); display: grid; place-items: center; font-size: 20pt; font-weight: 700; margin-bottom: 10mm; }
+nav.toc { break-after: page; }
+nav.toc h2 { font-size: 16pt; color: #1d3461; border-bottom: 2px solid #e8eef9; padding-bottom: 2mm; }
+nav.toc ul { font-size: 12pt; line-height: 2.2; list-style: none; padding-left: 4mm; }
+nav.toc a { color: #1a2332; text-decoration: none; }
+.chapter { break-before: page; }
+h2 { font-size: 16pt; color: #1d3461; border-bottom: 2px solid #e8eef9; padding-bottom: 2mm; margin: 0 0 4mm; break-after: avoid; }
+h3 { font-size: 12pt; color: #1d3461; margin: 7mm 0 3mm; border-left: 4px solid #b9853a; padding-left: 3mm; break-after: avoid; }
+p { margin: 0 0 3mm; }
+figure { margin: 3mm 0 2mm; break-inside: avoid; text-align: center; }
+figure img { width: 100%; max-height: 215mm; object-fit: contain; border: 1px solid #c9d1de; border-radius: 1.5mm; }
+figcaption { font-size: 8.5pt; color: #5d6879; margin-top: 1mm; }
+ol.points { margin: 1mm 0 5mm; padding-left: 6mm; font-size: 9.5pt; break-inside: avoid; }
+ol.points li { margin-bottom: 1mm; }
+table { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 2mm 0 5mm; }
+th, td { border: 1px solid #c9d1de; padding: 1.6mm 2.4mm; text-align: left; vertical-align: top; }
+th { background: #f1f4f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+tr { break-inside: avoid; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f1f4f9; padding: 0 1mm; border-radius: 1mm; }
+.note { background: #f8f0e3; border-left: 3px solid #b9853a; padding: 2mm 3mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+</style></head><body>
+<section class="cover">
+  <div><div class="mark">再</div><h1>再雇用制度管理システム 機能説明書</h1><p>応募 → 受入部署の審査 → 人事の法令・規程確認 → 覚書 → 契約書類 → 再交渉、マッチングと検討依頼、Entra ID 連携までを画面で説明します。</p></div>
+  <div class="meta">対象: 応募者・受入部署・人事部（担当者・管理者）<br>システム: ASP.NET Core 10 ＋ SQL Server（http://localhost:5300）<br>作成日: 2026年10月7日<br>画面はデモデータで撮影しています（会社名・氏名は架空です）。</div>
+</section>
+<nav class="toc"><h2>目次</h2><ul><li><a href="#intro">1. はじめに</a></li><li><a href="#login">2. ログイン</a></li><li><a href="#applicant">3. 応募者向けの機能</a></li><li><a href="#dept">4. 受入部署向けの機能</a></li><li><a href="#hr">5. 人事部向けの機能</a></li><li><a href="#admin">6. 人事管理者の設定</a></li><li><a href="#rules">7. 法令・規程チェックと権限・記録の考え方</a></li></ul></nav>
+<section class="chapter" id="intro"><h2>1. はじめに</h2>
+<h3>1.1 このシステムでできること</h3>
+<p>定年を迎える社員の再雇用を、<b>応募 → 受入部署の審査 → 人事部の法令・社内規程の確認 → 覚書（合意事項の確認）→ 契約書類の発行</b>まで、1 つの流れで管理します。合意後の条件変更（再交渉）、関係者間のチャット、期限管理、変更履歴もすべてこのシステムの中で行い、記録します。</p>
+<table><thead><tr><th>利用者</th><th>使う画面</th><th>主な作業</th></tr></thead><tbody><tr><td>応募者（定年到達予定の社員）</td><td>応募フォーム／再雇用確認ページ</td><td>応募、覚書の確認と回答、契約書類の受領、人事への連絡、条件見直しの申出</td></tr><tr><td>受入部署（担当者・部署長）</td><td>受入部署用の管理画面</td><td>審査と勤務条件の提案、部署長の承認、受入ポストの登録、マッチング結果の確認、人事からの検討依頼への回答</td></tr><tr><td>人事部（担当者）</td><td>人事用の管理画面</td><td>状況の一覧と詳細の確認、勤務条件の調整、法令・規程チェック、覚書・書類の発行、再交渉、催促、マッチングと検討依頼</td></tr><tr><td>人事部（管理者）</td><td>人事用の管理画面＋設定</td><td>申請項目・表示権限・期限ルール・既定文・データ連携・Entra ID・規程値・アカウントの設定、変更履歴の監査</td></tr></tbody></table>
+<h3>1.2 手続の流れと状態</h3>
+<table><thead><tr><th>段階</th><th>状態</th><th>担当</th><th>内容</th></tr></thead><tbody><tr><td>1</td><td>下書き → 部署審査中</td><td>応募者</td><td>応募フォームで入力して提出。提出と同時に期限・人事担当・受入部署・チャットが自動で設定される</td></tr><tr><td>2</td><td>部署審査中 → 部署長承認待ち</td><td>受入部署</td><td>受入可否・評価・勤務条件の案を入力し、部署長が承認（部署長本人の提出は即承認）</td></tr><tr><td>3</td><td>人事確認中</td><td>人事</td><td>勤務条件を確定させ、法令 18 項目・社内規程 5 項目のチェックに最終判断を付ける</td></tr><tr><td>4</td><td>覚書作成中 → 本人確認中</td><td>人事 → 応募者</td><td>覚書を送付し、本人が条項ごとに「相違なし／相違あり」で回答</td></tr><tr><td>5</td><td>覚書合意済 → 書類発行済</td><td>人事</td><td>契約書類一式を発行</td></tr><tr><td>6</td><td>契約締結済</td><td>応募者</td><td>全書類の受領を確認すると締結</td></tr><tr><td>—</td><td>相違の申出あり／再交渉中</td><td>人事・応募者</td><td>条件を見直すときは勤務条件の新しい版を作り、チェックからやり直す（旧版と経緯は残る）</td></tr></tbody></table>
+<h3>1.3 起動と停止</h3>
+<ul>
+<li>デスクトップの「再雇用制度管理システム」ショートカットをダブルクリックすると、データベースとアプリを起動し、ブラウザでログイン画面（http://localhost:5300）を開きます。すでに起動中ならブラウザを開くだけです。</li>
+<li>停止は <code>reemployment-system\stop.cmd</code> を実行します。起動に失敗したときは、メッセージと <code>logs\</code> フォルダのログで原因を確認できます。</li>
+</ul>
+<h3>1.4 デモ用アカウント</h3>
+<p>パスワードはすべて <code>Reemploy2026!</code> です（本番運用では設定 <code>Demo:Seed=false</code> にしてデモデータを入れません）。</p>
+<table><thead><tr><th>ログイン ID</th><th>役割</th><th>確認できる場面</th></tr></thead><tbody><tr><td>hradmin</td><td>人事管理者</td><td>全画面・設定</td></tr><tr><td>hr.sato／hr.tanaka</td><td>人事担当</td><td>担当申請の処理（hr.tanaka は健康情報が伏字になる設定例）</td></tr><tr><td>dev.suzuki／dev.takahashi</td><td>受入部署 担当／部署長</td><td>審査の提出と承認</td></tr><tr><td>tc.kato</td><td>受入部署 部署長（人材開発センター）</td><td>マッチング・人事からの検討依頼</td></tr><tr><td>10020518</td><td>応募者</td><td>覚書の確認・回答</td></tr><tr><td>10020412</td><td>応募者</td><td>契約書類の受領</td></tr><tr><td>10021628</td><td>応募者</td><td>応募フォームの入力途中</td></tr></tbody></table>
+</section><section class="chapter" id="login"><h2>2. ログイン</h2><figure><img src="img_parts/02_login.png" alt="ログイン画面（Entra ID 連携を有効にした例）"><figcaption>図: ログイン画面（Entra ID 連携を有効にした例）</figcaption></figure>
+<ol class="points"><li><b>Microsoft アカウント（Entra ID）でサインイン</b>: 会社の Microsoft アカウントでサインインします。初回は、このシステムに登録されたメールアドレスと Entra ID のメールアドレス（email／UPN）が一致するアカウントに自動で紐付き、2 回目以降は Entra ID のオブジェクト ID で照合します。役割と項目の権限は、このシステムのアカウントの設定が使われます。</li><li><b>ID・パスワード</b>: 応募者は社員番号でログインします。初回は人事部から届く案内メールのリンクでパスワード（12 文字以上・英字と数字）を設定します。5 回続けて誤ると 15 分間ロックされます。</li><li>設定で ID・パスワードのログインを止め、Entra ID だけにすることもできます（管理者は <code>/Account/Login?local=1</code> でパスワードログインできます）。</li><li>Entra ID 連携は、この画面の例では有効にしています（既定は無効）。設定方法は「6.6 データ連携・Entra ID」を参照してください。</li></ol></section><section class="chapter" id="applicant"><h2>3. 応募者向けの機能</h2>
+<h3>3.1 制度の案内ページ</h3>
+<figure><img src="img_parts/01_top_p1.png" alt="制度の案内ページ（トップ）（1/3）"><figcaption>図: 制度の案内ページ（トップ）（1/3）</figcaption></figure>
+<figure><img src="img_parts/01_top_p2.png" alt="制度の案内ページ（トップ）（2/3）"><figcaption>図: 制度の案内ページ（トップ）（2/3）</figcaption></figure>
+<figure><img src="img_parts/01_top_p3.png" alt="制度の案内ページ（トップ）（3/3）"><figcaption>図: 制度の案内ページ（トップ）（3/3）</figcaption></figure>
+<ol class="points"><li>制度の概要、手続の流れ、現在募集中の受入ポスト、よくある質問を掲載します。</li><li>ログイン前でも閲覧できます。</li></ol>
+<h3>3.2 応募フォーム（ステップ形式）</h3>
+<p>6 つのステップ（基本情報の確認 → 希望する働き方 → 経験・スキル → 健康・生活 → 確認・同意 → 入力内容の確認）で入力します。入力は止まった時点で自動保存され、途中でやめても次回は続きから入力できます。</p>
+<figure><img src="img_parts/03_apply_step1.png" alt="ステップ 1: 基本情報の確認"><figcaption>図: ステップ 1: 基本情報の確認</figcaption></figure>
+<ol class="points"><li>人事システムから取り込んだ社員情報（定年退職日・再雇用の開始予定日など）を表示します。</li></ol>
+<figure><img src="img_parts/04_apply_step2_p1.png" alt="ステップ 2: 希望する働き方（1/2）"><figcaption>図: ステップ 2: 希望する働き方（1/2）</figcaption></figure>
+<figure><img src="img_parts/04_apply_step2_p2.png" alt="ステップ 2: 希望する働き方（2/2）"><figcaption>図: ステップ 2: 希望する働き方（2/2）</figcaption></figure>
+<ol class="points"><li>受入ポストの第 1・第 2 希望を選べます（選ばない場合は現所属での継続を希望したものとして扱います）。</li><li>プルダウン・ラジオボタンなどの選択肢と、自由記述の欄を組み合わせています。「その他」を選ぶと記述欄が現れます。</li><li><b>必須</b>／<b>任意</b> の表示と入力チェック（未入力・文字数・形式）は、項目ごとに人事管理者が設定します。「次へ進む」の時点で、そのステップの入力をチェックし、不足があれば項目の下に理由を表示します。</li></ol>
+<figure><img src="img_parts/05_apply_step3_p1.png" alt="ステップ 3: 経験・スキル（1/2）"><figcaption>図: ステップ 3: 経験・スキル（1/2）</figcaption></figure>
+<figure><img src="img_parts/05_apply_step3_p2.png" alt="ステップ 3: 経験・スキル（2/2）"><figcaption>図: ステップ 3: 経験・スキル（2/2）</figcaption></figure>
+<ol class="points"><li>文字数の上限がある欄には、入力した文字数を表示します。</li></ol>
+<figure><img src="img_parts/06_apply_step4.png" alt="ステップ 4: 健康・生活"><figcaption>図: ステップ 4: 健康・生活</figcaption></figure>
+<ol class="points"><li>健康に関する項目は要配慮個人情報として扱い、受入部署には表示しません。閲覧した記録が残ります。</li></ol>
+<h3>3.3 再雇用確認ページ</h3>
+<figure><img src="img_parts/07_my_memo_p1.png" alt="再雇用確認ページ（覚書の確認待ちの例）（1/2）"><figcaption>図: 再雇用確認ページ（覚書の確認待ちの例）（1/2）</figcaption></figure>
+<figure><img src="img_parts/07_my_memo_p2.png" alt="再雇用確認ページ（覚書の確認待ちの例）（2/2）"><figcaption>図: 再雇用確認ページ（覚書の確認待ちの例）（2/2）</figcaption></figure>
+<ol class="points"><li>現在の状況と 6 段階の進み具合、<b>いま本人がやること</b>（覚書の確認・確認事項の入力など）を表示します。</li><li>今後の期限、これまでの経過、提出した応募内容を確認できます。</li><li>合意後に事情が変わったときは「条件の見直しを申し出る」から再交渉を申し出られます。取下げもこの画面から行います。</li></ol>
+<h3>3.4 覚書（合意事項）の確認</h3>
+<figure><img src="img_parts/08_memorandum_p1.png" alt="覚書の確認と回答（1/2）"><figcaption>図: 覚書の確認と回答（1/2）</figcaption></figure>
+<figure><img src="img_parts/08_memorandum_p2.png" alt="覚書の確認と回答（2/2）"><figcaption>図: 覚書の確認と回答（2/2）</figcaption></figure>
+<ol class="points"><li>条項ごとに「相違なし／相違あり」を選びます。相違ありを選ぶと、どのように認識していたかを書く欄が現れます。</li><li>すべて相違なしで合意となり、回答日時・内容の指紋（改ざん検知用の値）が記録されます。1 つでも相違ありなら人事部に申出が届きます。</li></ol>
+<h3>3.5 契約書類の受領</h3>
+<figure><img src="img_parts/09_my_docs_p1.png" alt="書類の受領待ちの例（1/2）"><figcaption>図: 書類の受領待ちの例（1/2）</figcaption></figure>
+<figure><img src="img_parts/09_my_docs_p2.png" alt="書類の受領待ちの例（2/2）"><figcaption>図: 書類の受領待ちの例（2/2）</figcaption></figure>
+<ol class="points"><li>発行された書類ごとに内容を確認し、「受領を確認」を押します。すべての書類の受領で契約締結になります。</li></ol>
+<figure><img src="img_parts/10_document_p1.png" alt="書類の表示（労働条件通知書 兼 雇用契約書）（1/2）"><figcaption>図: 書類の表示（労働条件通知書 兼 雇用契約書）（1/2）</figcaption></figure>
+<figure><img src="img_parts/10_document_p2.png" alt="書類の表示（労働条件通知書 兼 雇用契約書）（2/2）"><figcaption>図: 書類の表示（労働条件通知書 兼 雇用契約書）（2/2）</figcaption></figure>
+<ol class="points"><li>印刷（PDF 保存）と Word 形式でのダウンロードができます。書類は発行時の内容で固定され、内容の指紋で改ざんの有無を表示します。</li><li>就業場所・業務の「雇入れ直後／変更の範囲」、更新上限、無期転換の特例、待遇差の説明を求められる旨など、法令で明示が必要な事項を記載します。</li></ol>
+<h3>3.6 人事への連絡（チャット）</h3>
+<figure><img src="img_parts/11_my_chat.png" alt="人事担当とのチャット"><figcaption>図: 人事担当とのチャット</figcaption></figure>
+<ol class="points"><li>スレッドの参加者（連絡担当者）だけが読めます。人事の管理者でも、参加していないスレッドは見られません。</li><li>通知やメールにはメッセージ本文を載せません。ファイル（PDF・画像・Office、5MB まで）を添付できます。</li></ol>
+</section><section class="chapter" id="dept"><h2>4. 受入部署向けの機能</h2>
+<h3>4.1 審査・受入一覧</h3>
+<figure><img src="img_parts/12_dept_index.png" alt="審査・受入一覧"><figcaption>図: 審査・受入一覧</figcaption></figure>
+<ol class="points"><li>自部署に割り当てられた応募を「対応が必要／人事手続中／完了」に分けて表示します。期限を過ぎたものは赤で表示します。</li></ol>
+<h3>4.2 審査と勤務条件の提案・部署長の承認</h3>
+<figure><img src="img_parts/13_dept_review_p1.png" alt="審査画面（部署長の承認待ちの例）（1/2）"><figcaption>図: 審査画面（部署長の承認待ちの例）（1/2）</figcaption></figure>
+<figure><img src="img_parts/13_dept_review_p2.png" alt="審査画面（部署長の承認待ちの例）（2/2）"><figcaption>図: 審査画面（部署長の承認待ちの例）（2/2）</figcaption></figure>
+<ol class="points"><li>受入可否と評価（専門性・意欲・職場適合）、所見を入力します。受入不可の場合は理由が必須です（65 歳までは希望者全員の継続雇用が必要なため、人事が別部署を検討します）。</li><li>受入れる場合は、業務内容・就業場所・勤務形態・時間などの勤務条件の案を入力します。賃金などは人事部が決めます。</li><li>担当者が提出すると部署長の承認待ちになり、部署長が承認すると人事部へ送られます（差戻しも可能）。</li><li>応募内容は、受入部署に表示が許された項目だけが表示されます（健康情報は伏字・非表示）。</li></ol>
+<h3>4.3 受入ポストの登録</h3>
+<figure><img src="img_parts/14_dept_posts.png" alt="受入ポスト"><figcaption>図: 受入ポスト</figcaption></figure>
+<ol class="points"><li>再雇用者に任せたい業務をポスト（業務内容・求める経験・勤務地・勤務形態・賃金の幅・人数）として登録すると、応募ページに掲載され、マッチングの対象になります。</li></ol>
+<h3>4.4 マッチング（自部署のポストに合う応募者）</h3>
+<figure><img src="img_parts/15_dept_matching_p1.png" alt="自部署のポストに合う応募者（1/2）"><figcaption>図: 自部署のポストに合う応募者（1/2）</figcaption></figure>
+<figure><img src="img_parts/15_dept_matching_p2.png" alt="自部署のポストに合う応募者（2/2）"><figcaption>図: 自部署のポストに合う応募者（2/2）</figcaption></figure>
+<ol class="points"><li>応募内容と自部署の募集中ポストが合う応募者を、点数と一致の内訳つきで表示します。</li><li>「受入の意向を人事部に伝える」で、人事部に意向とコメントを届けられます（審査の依頼は人事部が行います）。</li></ol>
+<h3>4.5 人事部からの検討依頼への回答</h3>
+<figure><img src="img_parts/16_dept_requests.png" alt="人事からの検討依頼"><figcaption>図: 人事からの検討依頼</figcaption></figure>
+<ol class="points"><li>合う受入ポストが無い応募者について、人事部から届いた依頼文と応募内容の抜粋を表示します。依頼先の部署にだけ表示されます。</li><li>「受入を検討する」か「受入困難（理由必須）」で回答すると、人事部に通知とメールが届きます。</li></ol>
+</section><section class="chapter" id="hr"><h2>5. 人事部向けの機能</h2>
+<h3>5.1 ダッシュボード</h3>
+<figure><img src="img_parts/20_hr_dashboard_p1.png" alt="人事ダッシュボード（1/2）"><figcaption>図: 人事ダッシュボード（1/2）</figcaption></figure>
+<figure><img src="img_parts/20_hr_dashboard_p2.png" alt="人事ダッシュボード（2/2）"><figcaption>図: 人事ダッシュボード（2/2）</figcaption></figure>
+<ol class="points"><li>進行中・期限超過・期限 3 日以内・相違と再交渉・今月の締結・未応募の定年予定者の件数を表示します。数字を押すと該当する申請の一覧に移ります。</li><li>工程ごとの件数、対応が必要な申請、定年到達予定と応募状況、自動処理の状況、最近の動きを確認できます。</li></ol>
+<h3>5.2 申請一覧・状況</h3>
+<figure><img src="img_parts/21_hr_list.png" alt="申請一覧"><figcaption>図: 申請一覧</figcaption></figure>
+<ol class="points"><li>氏名・社員番号・申請番号、受入部署、人事担当、期限（超過・3 日以内）、定年月、状態で絞り込み、並べ替えができます。</li><li>行を押すと申請の詳細へ移ります。選んだ申請に既定文で一括催促したり、CSV（UTF-8／Excel 用 Shift_JIS）で出力したりできます。CSV の項目は、アカウントごとの出力可否の設定に従います。</li></ol>
+<h3>5.3 申請の詳細（12 タブ）</h3>
+<p>申請ごとに、概要・申請内容・確認事項・部署審査・勤務条件・法令・規程チェック・覚書・書類・再交渉・期限・催促・チャット・変更履歴のタブを切り替えて確認・操作します。画面上部に「次にやること」を表示します。</p>
+<figure><img src="img_parts/22_hr_overview.png" alt="概要タブ"><figcaption>図: 概要タブ</figcaption></figure>
+<ol class="points"><li>基本情報、期限、人事担当の変更（受付時に担当件数の最も少ない担当者を自動割当て）、経過、見送り・取下げの記録。</li></ol>
+<figure><img src="img_parts/23_hr_answers.png" alt="申請内容タブ"><figcaption>図: 申請内容タブ</figcaption></figure>
+<ol class="points"><li>項目ごとの表示権限が適用されます。要配慮個人情報を表示すると閲覧の記録が残ります。</li></ol>
+<figure><img src="img_parts/24_hr_conditions_p1.png" alt="勤務条件タブ（再交渉で第 2 版を作った例）（1/3）"><figcaption>図: 勤務条件タブ（再交渉で第 2 版を作った例）（1/3）</figcaption></figure>
+<figure><img src="img_parts/24_hr_conditions_p2.png" alt="勤務条件タブ（再交渉で第 2 版を作った例）（2/3）"><figcaption>図: 勤務条件タブ（再交渉で第 2 版を作った例）（2/3）</figcaption></figure>
+<figure><img src="img_parts/24_hr_conditions_p3.png" alt="勤務条件タブ（再交渉で第 2 版を作った例）（3/3）"><figcaption>図: 勤務条件タブ（再交渉で第 2 版を作った例）（3/3）</figcaption></figure>
+<ol class="points"><li>契約期間・更新・就業場所と業務（雇入れ直後／変更の範囲）・労働時間・賃金・社会保険・明示事項を管理します。合意後の変更は必ず新しい版を作り、旧版との差分を表示します。</li><li>賃金項目ごとに定年前と再雇用後の額、性質・目的、差の理由を記録します（同一労働同一賃金の説明に使います）。</li><li>待遇差の説明・更新上限の説明・条件交渉の経緯を、日時・方法・資料・内容で記録します。</li></ol>
+<figure><img src="img_parts/25_hr_compliance_p1.png" alt="法令・規程チェックタブ（1/3）"><figcaption>図: 法令・規程チェックタブ（1/3）</figcaption></figure>
+<figure><img src="img_parts/25_hr_compliance_p2.png" alt="法令・規程チェックタブ（2/3）"><figcaption>図: 法令・規程チェックタブ（2/3）</figcaption></figure>
+<figure><img src="img_parts/25_hr_compliance_p3.png" alt="法令・規程チェックタブ（3/3）"><figcaption>図: 法令・規程チェックタブ（3/3）</figcaption></figure>
+<ol class="points"><li>法令 18 項目・社内規程 5 項目を自動判定し、「要確認」「目視確認」の項目に人事担当者が最終判断を付けます。不適合を適合に変えるには確認内容の記録が必須です。</li><li>すべてが適合または対象外になると人事確認を完了でき、覚書の案が自動で作られます。チェック後に勤務条件を変えた場合は再実行が必要です。</li></ol>
+<figure><img src="img_parts/26_hr_memo_p1.png" alt="覚書タブ（相違の申出があった例）（1/2）"><figcaption>図: 覚書タブ（相違の申出があった例）（1/2）</figcaption></figure>
+<figure><img src="img_parts/26_hr_memo_p2.png" alt="覚書タブ（相違の申出があった例）（2/2）"><figcaption>図: 覚書タブ（相違の申出があった例）（2/2）</figcaption></figure>
+<ol class="points"><li>送付前は条項ごとに文面を編集できます。本人の回答（相違ありの内容）を確認し、「勤務条件を見直す（新しい版）」か「文言だけを修正する」を選びます。</li></ol>
+<figure><img src="img_parts/27_hr_docs.png" alt="書類タブ"><figcaption>図: 書類タブ</figcaption></figure>
+<ol class="points"><li>覚書の合意後に書類一式を発行します。書面で交付した場合は、人事が受領を代理で記録できます。保存期限は契約期間の満了日から設定年数（既定 5 年）です。</li></ol>
+<figure><img src="img_parts/28_hr_reneg.png" alt="再交渉タブ"><figcaption>図: 再交渉タブ</figcaption></figure>
+<ol class="points"><li>合意後の条件変更（再交渉）の記録と、勤務条件の版の推移を表示します。新しい版の作成または取りやめ（経緯を記録して元の状態に戻す）を行います。</li></ol>
+<figure><img src="img_parts/29_hr_deadlines.png" alt="期限・催促タブ（期限超過の例）"><figcaption>図: 期限・催促タブ（期限超過の例）</figcaption></figure>
+<ol class="points"><li>受付時に自動設定した 5 工程の期限、当初の期限、変更理由、催促の回数を表示します。期限の変更は理由が必須です。</li><li>既定文を選んで、その工程の担当者・応募者・人事・部署長に催促メールを送れます。</li></ol>
+<figure><img src="img_parts/30_hr_history.png" alt="変更履歴タブ"><figcaption>図: 変更履歴タブ</figcaption></figure>
+<ol class="points"><li>この申請に関するすべての変更・閲覧を、操作者・日時・変更前後の値で表示します。項目の値は「履歴の閲覧」権限がある場合だけ表示します。</li></ol>
+<h3>5.4 マッチング</h3>
+<p>部署審査中〜人事確認中の応募について、応募内容（勤務形態・週の日数・勤務地と転居の可否・強みと経験・希望ポスト）と募集中の受入ポストを 100 点満点で照合します。基準点（既定 60 点）以上、または本人が選んだ希望ポストを「合う」とします。「現在の勤務地のみ」を希望していて勤務地が違うなどの場合は、点数に関係なく合わないとします。</p>
+<figure><img src="img_parts/31_hr_matching_p1.png" alt="合うポストがある一覧（1/2）"><figcaption>図: 合うポストがある一覧（1/2）</figcaption></figure>
+<figure><img src="img_parts/31_hr_matching_p2.png" alt="合うポストがある一覧（2/2）"><figcaption>図: 合うポストがある一覧（2/2）</figcaption></figure>
+<ol class="points"><li>応募者 × ポストの組合せ、点数、一致の内訳、受入部署から寄せられた受入の意向を表示します。</li><li>「この部署で審査を依頼」で、受入部署を切り替えて審査を依頼します。同じ一覧（自部署のポストの分）は受入部署にも表示されます。</li></ol>
+<figure><img src="img_parts/32_hr_nomatch_p1.png" alt="合うポストが無い一覧（人事のみ）（1/2）"><figcaption>図: 合うポストが無い一覧（人事のみ）（1/2）</figcaption></figure>
+<figure><img src="img_parts/32_hr_nomatch_p2.png" alt="合うポストが無い一覧（人事のみ）（2/2）"><figcaption>図: 合うポストが無い一覧（人事のみ）（2/2）</figcaption></figure>
+<ol class="points"><li>この一覧は人事部だけに表示されます。最も近いポストと合わなかった理由を確認できます。</li><li>依頼先の受入部署を選び、本人の希望・強み・経験を差し込んだ依頼文を編集して送ります。<code>{{宛先部署}}</code> と <code>{{回答期限}}</code> は送信時に置き換わります。依頼先の部署のメンバーに通知とメールが届きます。</li></ol>
+<figure><img src="img_parts/33_hr_requests.png" alt="検討依頼の状況"><figcaption>図: 検討依頼の状況</figcaption></figure>
+<ol class="points"><li>回答待ち・回答の一覧です。「受入を検討する」と回答した部署には、そのまま審査を依頼できます。回答待ちの依頼は取り下げられます。</li></ol>
+<h3>5.5 社員・定年到達予定者</h3>
+<figure><img src="img_parts/34_hr_employees.png" alt="社員・定年到達予定者"><figcaption>図: 社員・定年到達予定者</figcaption></figure>
+<ol class="points"><li>人事システムから出力した社員マスタ CSV（UTF-8／Shift_JIS）を取り込みます。定年退職日は規程に従って自動計算し、定年が近い社員には応募用アカウントと招待リンクを発行して案内メールを送ります。</li><li>未応募の定年予定者に、応募の案内を一括で送れます。</li></ol>
+<h3>5.6 通知・催促・自動化</h3>
+<figure><img src="img_parts/35_hr_automation_p1.png" alt="通知・催促・自動化（1/2）"><figcaption>図: 通知・催促・自動化（1/2）</figcaption></figure>
+<figure><img src="img_parts/35_hr_automation_p2.png" alt="通知・催促・自動化（2/2）"><figcaption>図: 通知・催促・自動化（2/2）</figcaption></figure>
+<ol class="points"><li>期限前の催促と期限超過のエスカレーションのルール（工程・日数・既定文・送り先・再送間隔）を管理し、「今すぐ実行」で即時に送れます（既定では 1 時間ごとに自動実行）。</li><li>メールの送信履歴（送信待ち・送信済・失敗）と、Webhook の配信状況を確認できます。</li></ol>
+<h3>5.7 集計・報告</h3>
+<figure><img src="img_parts/36_hr_reports.png" alt="集計・報告"><figcaption>図: 集計・報告</figcaption></figure>
+<ol class="points"><li>高年齢者雇用状況等報告（毎年 6 月 1 日時点）の基礎数値（定年到達者・継続雇用者・希望しなかった者・継続雇用されなかった者）を集計し、CSV で出力します。</li><li>受付から締結までの平均日数、定年前比の平均、相違の申出・再交渉の件数、受入部署別の人数を表示します。</li></ol>
+<h3>5.8 チャット</h3>
+<figure><img src="img_parts/37_hr_chat.png" alt="チャット（人事担当）"><figcaption>図: チャット（人事担当）</figcaption></figure>
+<ol class="points"><li>受付時に「本人 ⇔ 人事担当」「受入部署 ⇔ 人事担当（本人非公開）」の 2 スレッドが自動で作られます。人事は件名と参加者を選んで新しいスレッドを作り、参加者の追加・除外ができます（除外された人は過去の発言も見られません）。</li></ol>
+</section><section class="chapter" id="admin"><h2>6. 人事管理者の設定</h2>
+<h3>6.1 申請項目・汎用ページ</h3>
+<figure><img src="img_parts/40_admin_forms_p1.png" alt="申請項目・汎用ページの一覧（1/2）"><figcaption>図: 申請項目・汎用ページの一覧（1/2）</figcaption></figure>
+<figure><img src="img_parts/40_admin_forms_p2.png" alt="申請項目・汎用ページの一覧（2/2）"><figcaption>図: 申請項目・汎用ページの一覧（2/2）</figcaption></figure>
+<ol class="points"><li>応募フォームの項目（区分＝ステップ、種類、必須、入力制約、役割ごとの既定の権限）と、確認事項の汎用ページ（通勤経路の確認・受入準備チェック・入社手続チェックなど）を管理します。</li></ol>
+<figure><img src="img_parts/41_admin_fieldedit.png" alt="項目の編集（健康面の配慮内容の例）"><figcaption>図: 項目の編集（健康面の配慮内容の例）</figcaption></figure>
+<ol class="points"><li>種類（プルダウン・ラジオ・複数選択・テキスト・日付・数値など）、選択肢と「その他」、必須、文字数・数値の範囲・入力形式（正規表現）とエラー文言を設定します。</li><li>役割（応募者・受入部署・人事）ごとの既定の権限と、<b>アカウント別の設定</b>（非表示／伏字／閲覧／編集、CSV 出力の可否、履歴閲覧の可否）を設定します。</li></ol>
+<h3>6.2 項目の表示権限（アカウント × 項目）</h3>
+<figure><img src="img_parts/42_admin_permissions.png" alt="表示権限のマトリクス"><figcaption>図: 表示権限のマトリクス</figcaption></figure>
+<ol class="points"><li>アカウントと項目の組合せごとに権限を一覧で変更できます。★ は個別設定です。役割の既定と同じ値にすると個別設定は削除されます。汎用ページ自体の表示・非表示もアカウントごとに設定できます。</li></ol>
+<h3>6.3 期限ルール・休日</h3>
+<figure><img src="img_parts/43_admin_deadlines.png" alt="期限ルール・休日"><figcaption>図: 期限ルール・休日</figcaption></figure>
+<ol class="points"><li>工程ごとの日数（営業日／暦日）を設定し、今日受け付けた場合の期限を試算できます。国民の祝日は自動計算し、年末年始などの会社休日を追加できます。定年退職日までに収まらない場合は、各工程の日数を比率で圧縮します。</li></ol>
+<h3>6.4 メール既定文</h3>
+<figure><img src="img_parts/44_admin_templates.png" alt="メール既定文の編集"><figcaption>図: メール既定文の編集</figcaption></figure>
+<ol class="points"><li>招待・受付・審査依頼・覚書送付・書類発行・催促・検討依頼など 21 種の既定文を、差込（氏名・申請番号・期限・URL など）のプレビュー付きで編集します。</li></ol>
+<h3>6.5 規程・制度値</h3>
+<figure><img src="img_parts/46_admin_settings.png" alt="規程・制度値と最低賃金"><figcaption>図: 規程・制度値と最低賃金</figcaption></figure>
+<ol class="points"><li>会社名、定年年齢と定年退職日の決め方、再雇用の上限年齢、第二種計画認定、規程の賃金水準、法令の制度値（社会保険の要件、在職老齢年金の基準額、給付率など）、マッチングの基準点を変更できます。</li><li>地域別最低賃金は都道府県ごとに発効日つきで登録しています（令和 7 年度・令和 8 年度）。改定額を追加登録できます。</li></ol>
+<h3>6.6 データ連携・Entra ID</h3>
+<figure><img src="img_parts/45_admin_integration.png" alt="データ連携（Entra ID 連携の状態を含む）"><figcaption>図: データ連携（Entra ID 連携の状態を含む）</figcaption></figure>
+<ol class="points"><li>REST API（API キー）、Webhook（署名付き・再送あり）、締結済み契約データの CSV 出力を管理します。</li><li><b>Microsoft Entra ID 連携</b>の状態（テナント ID・クライアント ID・リダイレクト URI・紐付け済みの件数）と、設定の手順を表示します。</li></ol>
+<p><b>Entra ID 連携の設定手順</b></p>
+<ol>
+<li>Microsoft Entra 管理センター › アプリの登録 › 新規登録。サポートされるアカウントは「この組織ディレクトリのみ」、リダイレクト URI は「Web」で <code>http(s)://（サーバー名）/signin-oidc</code> を登録します。</li>
+<li>証明書とシークレット › 新しいクライアントシークレットを作成し、値を控えます。</li>
+<li>API のアクセス許可は既定の Microsoft Graph「User.Read」（委任）のままとし、トークン構成で省略可能な要求「email」を追加します。</li>
+<li><code>appsettings.json</code> の <code>EntraId</code> に <code>Enabled=true</code>・<code>TenantId</code>・<code>ClientId</code> を設定し、シークレットは環境変数 <code>EntraId__ClientSecret</code> で渡して再起動します（設定がそろわない場合は Entra ID を使わずに起動します）。</li>
+<li>パスワードのログインを止める場合は <code>EntraId:AllowPasswordLogin=false</code> にします。</li>
+</ol>
+<p class="note">Entra ID 連携は、このシステム側の実装と設定画面までを用意しています。実際のテナントでのサインインの確認（連携テスト）は行っていません。</p>
+<h3>6.7 アカウント・組織</h3>
+<figure><img src="img_parts/47_admin_accounts.png" alt="アカウント・部署・拠点"><figcaption>図: アカウント・部署・拠点</figcaption></figure>
+<ol class="points"><li>人事・受入部署のアカウント（役割・部署・承認者・有効/停止）を管理し、仮パスワードを発行します。Entra ID と紐付いたアカウントは「連携済」と表示し、紐付けを解除できます。</li><li>部署（受入部署として選べるか）と拠点（都道府県・海外）を管理します。</li></ol>
+<h3>6.8 変更履歴（監査）</h3>
+<figure><img src="img_parts/48_admin_audit.png" alt="変更履歴（監査ログ）"><figcaption>図: 変更履歴（監査ログ）</figcaption></figure>
+<ol class="points"><li>すべてのデータ変更、ログイン（失敗を含む）、Entra ID の紐付け、要配慮個人情報と書類の閲覧を記録します。</li><li>各行は直前の行のハッシュを含む連鎖になっており、「改ざんを検査する」で書換え・削除を検出できます。</li></ol>
+</section><section class="chapter" id="rules"><h2>7. 法令・規程チェックと権限・記録の考え方</h2><table><thead><tr><th>コード</th><th>項目</th><th>判定の内容</th></tr></thead><tbody><tr><td>L01</td><td>65 歳までの継続雇用</td><td>受入不可は理由必須。理由があっても人事の目視確認（就業規則の解雇・退職事由への該当）</td></tr><tr><td>L02</td><td>契約期間の上限</td><td>満 60 歳以上は 1 回 5 年以内</td></tr><tr><td>L03</td><td>更新の明示</td><td>判断基準と更新上限。上限を新設・変更した場合は事前説明の記録が必要</td></tr><tr><td>L04・L05</td><td>就業場所・業務</td><td>雇入れ直後と変更の範囲の両方を明示</td></tr><tr><td>L06</td><td>無期転換の特例</td><td>第二種計画認定の有無と書面明示、特例なしで通算 5 年超は要確認</td></tr><tr><td>L07</td><td>待遇差の説明請求権</td><td>2026-10-01 以降の契約は明示が必要</td></tr><tr><td>L08</td><td>賃金項目ごとの理由</td><td>減額・不支給の項目に性質・目的と差の理由</td></tr><tr><td>L09</td><td>最低賃金</td><td>就業地の都道府県の最低賃金（開始日時点、期間中の改定も確認）</td></tr><tr><td>L10〜L12</td><td>社会保険・同日得喪・年休</td><td>週所定時間による加入判定（賃金要件は使わない）、同日得喪の添付書類、年休の勤続年数の通算</td></tr><tr><td>L13〜L16</td><td>交付方法・海外・70 歳・健康情報</td><td>電子交付の希望、海外拠点の現地法令、65 歳超の措置の記録、要配慮個人情報の同意</td></tr><tr><td>L17・L18</td><td>給付・年金（参考）</td><td>高年齢雇用継続給付の見込み、在職老齢年金の支給停止見込み</td></tr><tr><td>P01〜P05</td><td>社内規程</td><td>上限年齢、週所定日数、賃金水準（定年前比）、受入審査の記録、説明面談の記録</td></tr></tbody></table>
+<h3>権限と秘匿</h3>
+<ul>
+<li>項目ごとに「非表示／伏字／閲覧／編集」を役割ごとに既定し、アカウント別に上書きします。CSV 出力の可否と変更履歴の閲覧可否も個別に設定します。</li>
+<li>受入部署は自部署に関係する申請だけを見られ、賃金を含む書類は見られません。応募者は自分の申請だけです。権限外の申請・書類・スレッドは「見つかりません」として存在を伏せます。</li>
+<li>チャットは参加者（連絡担当者）以外には、人事の管理者であっても本文を見せません。</li>
+</ul>
+<h3>記録</h3>
+<ul>
+<li>勤務条件は版で管理し、合意後の変更は必ず新しい版を作ります。覚書は送付時の内容の指紋で、書類は発行時の内容の指紋で改ざんを検知します。</li>
+<li>状態の変化、説明・交渉の経緯、検討依頼と回答、受入の意向をすべて記録し、変更履歴はハッシュ連鎖で改ざんを検出できます。</li>
+</ul>
+</section>
+</body></html>

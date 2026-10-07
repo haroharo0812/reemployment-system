@@ -113,6 +113,13 @@ namespace Reemploy.Core.Data.Migrations
                     b.Property<int?>("EmployeeId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("EntraLinkedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EntraObjectId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<int>("FailedLoginCount")
                         .HasColumnType("int");
 
@@ -156,6 +163,10 @@ namespace Reemploy.Core.Data.Migrations
                     b.HasIndex("DepartmentId");
 
                     b.HasIndex("EmployeeId");
+
+                    b.HasIndex("EntraObjectId")
+                        .IsUnique()
+                        .HasFilter("[EntraObjectId] IS NOT NULL");
 
                     b.HasIndex("LoginId")
                         .IsUnique();

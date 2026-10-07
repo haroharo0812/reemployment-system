@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Reemploy.Core.Data;
@@ -31,7 +32,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.SlidingExpiration = true;
         o.ExpireTimeSpan = TimeSpan.FromMinutes(cfg.GetValue("Security:SessionMinutes", 60));
         o.Events.OnValidatePrincipal = CurrentUser.ValidateAsync;   // 無効化・役割変更をすぐ反映する
-    });
+    })
+    .AddEntraId(cfg);   // Microsoft Entra ID（設定がそろっているときだけ有効）
+builder.Services.Configure<EntraIdOptions>(cfg.GetSection("EntraId"));
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Roles.Hr, p => p.RequireRole("Hr", "HrAdmin"))
     .AddPolicy(Roles.HrAdmin, p => p.RequireRole("HrAdmin"))
@@ -97,6 +100,27 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapRazorPages();
+// 説明書用の画面撮影モード（開発環境かつ Demo:ScreenshotMode=true のときだけ。本番では登録されない）
+if (app.Environment.IsDevelopment() && cfg.GetValue("Demo:ScreenshotMode", false))
+{
+    app.MapGet("/__shot", async (string? @as, string? to, HttpContext ctx, AppDbContext db) =>
+    {
+        await ctx.SignOutAsync(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme);
+        var target = !string.IsNullOrEmpty(to) && to.StartsWith('/') && !to.StartsWith("//") ? to : "/";
+        if (string.IsNullOrEmpty(@as)) return Results.Redirect(target);
+        var a = await db.Accounts.FirstOrDefaultAsync(x => x.LoginId == @as && x.IsActive);
+        if (a is null) return Results.NotFound();
+        await ctx.SignInAsync(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme, CurrentUser.Principal(a));
+        return Results.Redirect(target);
+    });
+}
+// Entra ID でのサインイン開始（ログイン画面のボタンから）
+app.MapGet("/Account/EntraSignIn", (string? returnUrl, Microsoft.Extensions.Options.IOptions<EntraIdOptions> entra) =>
+{
+    if (!entra.Value.IsConfigured) return Results.Redirect("/Account/Login");
+    var ret = !string.IsNullOrEmpty(returnUrl) && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//") ? returnUrl : "/";
+    return Results.Challenge(new Microsoft.AspNetCore.Authentication.AuthenticationProperties { RedirectUri = ret }, [EntraIdOptions.Scheme]);
+}).RequireRateLimiting("login");
 app.MapIntegrationApi();
 
 await DbInitializer.InitializeAsync(app.Services, cfg);

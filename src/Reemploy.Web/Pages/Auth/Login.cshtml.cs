@@ -18,9 +18,15 @@ public class LoginModel : AppPageModel
     public string? Error { get; set; }
     public bool ShowDemo { get; set; }
     public string CompanyName { get; set; } = "";
+    [BindProperty(SupportsGet = true)] public string? EntraError { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Local { get; set; }
+    public EntraIdOptions Entra { get; set; } = new();
+    /// <summary>ID・パスワードの欄を出すか（Entra ID だけにした場合も、?local=1 なら管理者用に出す）。</summary>
+    public bool ShowPassword => !Entra.IsConfigured || Entra.AllowPasswordLogin || Local is "1" or "true";
 
     public async Task OnGetAsync()
     {
+        Entra = HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<EntraIdOptions>>().Value;
         ShowDemo = HttpContext.RequestServices.GetRequiredService<IConfiguration>().GetValue("Demo:Seed", true);
         CompanyName = (await PolicySettings.LoadAsync(Db)).CompanyName;
     }
@@ -28,6 +34,7 @@ public class LoginModel : AppPageModel
     public async Task<IActionResult> OnPostAsync()
     {
         await OnGetAsync();
+        if (!ShowPassword) { Error = "この環境では Microsoft アカウント（Entra ID）でサインインしてください。"; return Page(); }
         var a = await Db.Accounts.FirstOrDefaultAsync(x => x.LoginId == LoginId.Trim());
         var now = Db.Now;
         if (a is not null && a.LockedUntil is { } until && until > now)

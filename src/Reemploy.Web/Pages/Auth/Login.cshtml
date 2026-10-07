@@ -41,6 +41,18 @@
         <div class="auth-card">
             <h2 style="font-family:var(--mincho);letter-spacing:.08em">ログイン</h2>
             @if (Model.Error is not null) { <div class="alert alert-error" role="alert">@Model.Error</div> }
+            @if (!string.IsNullOrEmpty(Model.EntraError)) { <div class="alert alert-error" role="alert">@Model.EntraError</div> }
+            @if (Model.Entra.IsConfigured)
+            {
+                <a class="btn btn-secondary btn-lg btn-entra" href="/Account/EntraSignIn?returnUrl=@Uri.EscapeDataString(Model.ReturnUrl ?? "/")">
+                    <svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
+                    @Model.Entra.ButtonText
+                </a>
+                <p class="small muted" style="margin:8px 0 0">会社の Microsoft アカウントでサインインします。初回は登録済みのメールアドレスで自動的に紐付けます。</p>
+                @if (Model.ShowPassword) { <div class="center small muted" style="margin:16px 0">または ID・パスワードでログイン</div> }
+            }
+            @if (Model.ShowPassword)
+            {
             <form method="post">
                 <div class="field">
                     <label for="LoginId">ログイン ID（社員番号）</label>
@@ -50,9 +62,10 @@
                     <label for="Password">パスワード</label>
                     <input id="Password" name="Password" type="password" autocomplete="current-password" required />
                 </div>
-                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" /><input type="hidden" name="Local" value="@Model.Local" />
                 <button class="btn btn-primary btn-lg" style="width:100%">ログイン</button>
             </form>
+            }
             <p class="small muted" style="margin-top:14px">初めて利用する方は、人事部から届いた案内メールのリンクからパスワードを設定してください。5 回続けて間違えると 15 分間ログインできなくなります。</p>
             @if (Model.ShowDemo)
             {

@@ -299,10 +299,16 @@ public class IntegrationModel : AppPageModel
     public List<WebhookEndpoint> Endpoints { get; set; } = [];
     public List<IntegrationRun> Runs { get; set; } = [];
     [TempData] public string? NewKey { get; set; }
+    public EntraIdOptions Entra { get; set; } = new();
+    public int EntraLinked { get; set; }
+    public int EntraTargets { get; set; }
 
     public async Task OnGetAsync()
     {
         await LoadMeAsync();
+        Entra = HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<EntraIdOptions>>().Value;
+        EntraLinked = await Db.Accounts.CountAsync(a => a.EntraObjectId != null);
+        EntraTargets = await Db.Accounts.CountAsync(a => a.IsActive);
         Keys = await Db.ApiKeys.OrderByDescending(k => k.Id).ToListAsync();
         Endpoints = await Db.WebhookEndpoints.OrderBy(e => e.Id).ToListAsync();
         Runs = await Db.IntegrationRuns.OrderByDescending(r => r.Id).Take(20).ToListAsync();
@@ -451,6 +457,14 @@ public class AccountsModel : AppPageModel
         }
         await Db.SaveChangesAsync();
         Flash = id is null ? "アカウントを作成しました。" : "アカウントを更新しました。";
+        return RedirectToPage(new { role = Role });
+    }
+
+    public async Task<IActionResult> OnPostUnlinkEntraAsync(int id)
+    {
+        await LoadMeAsync();
+        await EntraSignIn.UnlinkAsync(Db, id);
+        Flash = "Entra ID との紐付けを解除しました。次回のサインインで、登録済みのメールアドレスにより紐付け直します。";
         return RedirectToPage(new { role = Role });
     }
 

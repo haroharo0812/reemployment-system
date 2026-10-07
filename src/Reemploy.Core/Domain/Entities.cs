@@ -79,6 +79,9 @@ public class Account
     public DateTime? LockedUntil { get; set; }
     public DateTime? LastLoginAt { get; set; }
     public DateTime CreatedAt { get; set; }
+    /// <summary>Microsoft Entra ID のユーザーのオブジェクト ID（oid）。初回サインイン時にメールアドレスで照合して紐付ける。</summary>
+    [MaxLength(64)] public string? EntraObjectId { get; set; }
+    public DateTime? EntraLinkedAt { get; set; }
 }
 
 /// <summary>受入部署が登録する受入ポスト（社内公募型の募集枠）。</summary>

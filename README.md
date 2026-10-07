@@ -6,6 +6,7 @@
 - 想定: 日本の上場企業（日本法人・全国拠点・一部海外拠点）
 - 構成: ASP.NET Core 10（Razor Pages）＋ EF Core 10 ＋ SQL Server（専用 LocalDB インスタンス `(localdb)\Reemploy`）
 - 設計書（調査結果・出典・画面一覧・権限・法令チェック一覧）: [docs/再雇用制度管理システム_設計書.html](docs/再雇用制度管理システム_設計書.html)
+- 機能説明書（画面のスクリーンショット付き・A4 60 ページ）: [docs/manual/再雇用制度管理システム_機能説明書.pdf](docs/manual/再雇用制度管理システム_機能説明書.pdf)
 
 ## 起動
 
@@ -55,6 +56,7 @@
 | 権限 | 項目 × アカウントで「非表示／伏字／閲覧／編集」＋出力可否・履歴閲覧可否。汎用ページの表示もアカウント別 |
 | 期限 | 受付時に 5 工程の期限を自動設定（営業日・祝日自動計算・会社休日・定年に収まらなければ圧縮） |
 | 自動機能 | 状態変化の通知、期限前の催促と期限超過のエスカレーション（既定文メール）、REST API・Webhook（HMAC 署名）・CSV |
+| Entra ID 連携 | Microsoft Entra ID（OpenID Connect・認可コード＋PKCE）でのサインイン。初回はメールアドレスでアカウントに紐付け、以後はオブジェクト ID で照合。役割と権限はこのシステムの設定を使う。パスワードログインの併用／停止を選べる（実テナントでの連携テストは未実施） |
 | 記録 | 全変更・閲覧の監査ログ（ハッシュ連鎖で改ざん検知）、状態履歴、説明・交渉の記録 |
 
 ## 設定（`src/Reemploy.Web/appsettings.json`）
@@ -66,6 +68,7 @@
 | `Demo:Seed` | 空の DB にデモデータを入れるか（本番は `false`） |
 | `Automation:ReminderIntervalMinutes` | 自動催促の実行間隔（分） |
 | `Security:SessionMinutes` / `LoginAttemptsPer5Minutes` | セッションの有効時間、ログイン送信の回数制限 |
+| `EntraId:Enabled` / `TenantId` / `ClientId` / `AllowPasswordLogin` | Entra ID 連携。シークレットは環境変数 `EntraId__ClientSecret` で渡す（appsettings に書かない）。リダイレクト URI は `/signin-oidc` |
 
 会社名・定年年齢・再雇用の上限年齢・第二種計画認定・制度値（給付率・在職老齢年金の基準額など）は、画面「規程・制度値」で変更します。
 
@@ -74,10 +77,14 @@
 ```
 src/Reemploy.Core   ドメイン・ワークフロー・法令チェック・期限・書類・チャット・連携・DbContext（監査ログ）
 src/Reemploy.Web    画面（Razor Pages）・認証・REST API・自動処理（BackgroundService）
-tests/Reemploy.Tests  単体テスト・ワークフロー結合テスト・Web テスト（71 件）
+tests/Reemploy.Tests  単体テスト・ワークフロー結合テスト・Web テスト（75 件）
 ```
 
 ## 未対応
 
-- シングルサインオン（Microsoft Entra ID 等）・多要素認証
+- Entra ID 連携の実テナントでのサインイン確認（実装と設定画面まで。多要素認証は Entra ID 側の条件付きアクセスで設定する）
 - 電子契約サービスへの送信設定（Webhook・API の受け口のみ）
+
+## 機能説明書の作り直し
+
+`docs/manual/tools/shots.py`（画面撮影）と `build_manual.py`（HTML→PDF）で作成しています。撮影は開発環境で `Demo__ScreenshotMode=true` を付けて別ポート（5310）・別 DB で起動したアプリに対して行います（このモードは本番では登録されません）。

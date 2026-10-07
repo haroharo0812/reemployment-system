@@ -20,7 +20,7 @@ public class IndexModel : AppPageModel
     [BindProperty] public int? FirstPostId { get; set; }
     [BindProperty] public int? SecondPostId { get; set; }
     [BindProperty] public bool ElectronicDelivery { get; set; }
-    [BindProperty] public int CurrentStep { get; set; }
+    [BindProperty(SupportsGet = true)] public int CurrentStep { get; set; }
 
     private async Task<bool> LoadAsync()
     {

@@ -102,6 +102,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IActorContext?
         b.Entity<Department>().HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<Employee>().HasIndex(x => x.EmployeeNo).IsUnique();
         b.Entity<Account>().HasIndex(x => x.LoginId).IsUnique();
+        b.Entity<Account>().HasIndex(x => x.EntraObjectId).IsUnique().HasFilter("[EntraObjectId] IS NOT NULL");
 
         b.Entity<ReemployApplication>(e =>
         {

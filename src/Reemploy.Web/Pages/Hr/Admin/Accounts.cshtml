@@ -14,7 +14,7 @@
 </div>
 <section class="card">
     <div class="table-wrap"><table class="grid">
-        <thead><tr><th>ログイン ID</th><th>氏名</th><th>役割</th><th>部署</th><th>承認者</th><th>状態</th><th>最終ログイン</th><th></th></tr></thead>
+        <thead><tr><th>ログイン ID</th><th>氏名</th><th>役割</th><th>部署</th><th>承認者</th><th>状態</th><th>Entra ID</th><th>最終ログイン</th><th></th></tr></thead>
         <tbody>
         @foreach (var a in Model.Accounts)
         {
@@ -22,6 +22,7 @@
                 <td class="mono">@a.LoginId</td><td>@a.DisplayName<div class="small muted">@a.Email</div></td><td>@Labels.Of(a.Role)</td><td class="small">@a.Department?.Name</td>
                 <td>@(a.IsDeptApprover ? "✓" : "")</td>
                 <td>@(a.IsActive ? Ui.Badge("有効", "green", true) : Ui.Badge("停止", "gray", true))@if (a.LockedUntil > DateTime.Now) { @Ui.Badge("ロック中", "red", true) }</td>
+                <td class="small nowrap">@if (a.EntraObjectId is not null) { @Ui.Badge("連携済", "green", true) <div class="muted">@Labels.DateTimeText(a.EntraLinkedAt)</div> <form method="post" asp-page-handler="UnlinkEntra" class="inline-form"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-ghost btn-sm" data-confirm="Entra ID との紐付けを解除します。">解除</button></form> } else { <span class="muted">—</span> }</td>
                 <td class="small nowrap">@Labels.DateTimeText(a.LastLoginAt)</td>
                 <td class="nowrap">
                     <details><summary class="small" style="cursor:pointer;color:var(--brand-2)">編集</summary>
