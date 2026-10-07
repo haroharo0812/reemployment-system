@@ -169,8 +169,41 @@ public static class DbInitializer
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await EnsureAttachedAsync(db.Database.GetConnectionString()!, scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer"));
         await db.Database.MigrateAsync();
         await Seeder.SeedMastersAsync(db);
         if (cfg.GetValue("Demo:Seed", true)) await Seeder.SeedDemoAsync(db);
+    }
+
+    /// <summary>
+    /// LocalDB のインスタンスが作り直されると、データファイル（.mdf/.ldf）は残ったままデータベースの登録だけが消える。
+    /// その状態で新規作成しようとすると「ファイルが既にある」で起動に失敗するため、残っているファイルを再登録（アタッチ）する。
+    /// </summary>
+    public static async Task EnsureAttachedAsync(string connectionString, ILogger log)
+    {
+        var csb = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
+        var name = csb.InitialCatalog;
+        if (string.IsNullOrEmpty(name)) return;
+        csb.InitialCatalog = "master";
+        await using var con = new Microsoft.Data.SqlClient.SqlConnection(csb.ConnectionString);
+        await con.OpenAsync();
+        await using (var exists = new Microsoft.Data.SqlClient.SqlCommand("SELECT DB_ID(@n)", con))
+        {
+            exists.Parameters.AddWithValue("@n", name);
+            if (await exists.ExecuteScalarAsync() is not (null or DBNull)) return;   // 登録済み
+        }
+        string dir;
+        await using (var path = new Microsoft.Data.SqlClient.SqlCommand("SELECT CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(400))", con))
+            dir = (await path.ExecuteScalarAsync()) as string ?? "";
+        var mdf = Path.Combine(dir, name + ".mdf");
+        var ldf = Path.Combine(dir, name + "_log.ldf");
+        if (!File.Exists(mdf)) return;   // ファイルも無ければ通常どおり新規作成させる
+        string Q(string v) => v.Replace("'", "''");
+        var sql = File.Exists(ldf)
+            ? $"CREATE DATABASE [{name.Replace("]", "]]")}] ON (FILENAME = N'{Q(mdf)}'), (FILENAME = N'{Q(ldf)}') FOR ATTACH"
+            : $"CREATE DATABASE [{name.Replace("]", "]]")}] ON (FILENAME = N'{Q(mdf)}') FOR ATTACH_REBUILD_LOG";
+        await using var attach = new Microsoft.Data.SqlClient.SqlCommand(sql, con);
+        await attach.ExecuteNonQueryAsync();
+        log.LogWarning("データベース {Name} の登録が消えていたため、既存のファイル {Mdf} を再登録しました。", name, mdf);
     }
 }

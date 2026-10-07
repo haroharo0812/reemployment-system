@@ -20,6 +20,7 @@ public sealed class WebFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Automation__Enabled", "false");
         Environment.SetEnvironmentVariable("Security__LoginAttemptsPer5Minutes", "1000");
         Environment.SetEnvironmentVariable("Mail__PickupDirectory", Path.Combine(Path.GetTempPath(), "reemploy-test-mail"));
+        await Reemploy.Web.Infrastructure.DbInitializer.EnsureAttachedAsync(ConnectionString, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         await using (var db = NewContext()) await db.Database.EnsureDeletedAsync();
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Development"));
         _ = Factory.Server;   // 起動（マイグレーション＋デモデータ投入）

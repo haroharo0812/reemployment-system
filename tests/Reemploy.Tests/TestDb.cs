@@ -15,6 +15,7 @@ public sealed class DbFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        await Reemploy.Web.Infrastructure.DbInitializer.EnsureAttachedAsync(ConnectionString, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         await using var db = NewContext();
         await db.Database.EnsureDeletedAsync();
         await db.Database.MigrateAsync();
