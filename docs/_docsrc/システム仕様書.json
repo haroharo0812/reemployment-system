@@ -1,0 +1,7331 @@
+{
+ "system": "再雇用制度管理システム",
+ "doc": "システム仕様書",
+ "subtitle": "定年後の再雇用を、応募から受入部署の審査・法令/規程の確認・覚書・契約書類・再交渉まで 1 つのワークフローで管理する Web システム",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "再雇用制度管理システム (Reemploy.Web / Reemploy.Core、csproj に版数の指定なし)"
+  ],
+  [
+   "動作環境",
+   "Windows 11 / .NET 10 (ASP.NET Core 10・EF Core 10) / SQL Server LocalDB (localdb)\\Reemploy / ブラウザ"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版 (ソースコードから作成)"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的",
+     "blocks": [
+      {
+       "p": "本システムは、定年後の再雇用の手続を、応募 → 受入部署の審査 → 人事部による法令・社内規程の確認 → 覚書 (合意事項の確認) → 契約書類の発行と受領 → 合意後の再交渉 まで一貫して管理する Web システムである。やり取り (チャット)・状態の変化・全データの変更は記録として残る。"
+      },
+      {
+       "p": "本書は、ソースコード (Reemploy.slnx 配下) から確認した事実に基づき、構成・機能・画面・データ・外部インターフェース・処理・非機能・設定・運用・テストを網羅的に記述する。既存の設計書 (docs/再雇用制度管理システム_設計書.html) と機能説明書は参考とし、内容はコードで確かめた。"
+      }
+     ]
+    },
+    {
+     "title": "対象業務と利用者",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "役割 (AccountRole)",
+         "値",
+         "利用者",
+         "主な画面"
+        ],
+        "widths": [
+         "34mm",
+         "12mm",
+         "64mm",
+         "70mm"
+        ],
+        "rows": [
+         [
+          "Applicant 応募者",
+          "1",
+          "定年到達予定の社員 (ログイン ID は社員番号)",
+          "/ (制度案内)、/Apply (応募)、/My (再雇用確認ページ)、覚書・書類・確認事項"
+         ],
+         [
+          "Dept 受入部署",
+          "2",
+          "受入部署の担当者と部署長 (IsDeptApprover)",
+          "/Dept (審査・受入一覧・審査・受入ポスト・マッチング)"
+         ],
+         [
+          "Hr 人事担当",
+          "3",
+          "人事部の担当者",
+          "/Hr (ダッシュボード・申請一覧・申請詳細・社員・自動化・集計・マッチング)"
+         ],
+         [
+          "HrAdmin 人事管理者",
+          "4",
+          "人事部の管理者 (設定変更が可能)",
+          "/Hr に加え /Hr/Admin (項目・権限・期限・既定文・連携・規程・アカウント・監査ログ)"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "想定する企業は日本の上場企業 (日本法人・全国拠点・一部海外拠点) である (README の記載)。"
+      }
+     ]
+    },
+    {
+     "title": "範囲",
+     "blocks": [
+      {
+       "h3": "対象"
+      },
+      {
+       "ul": [
+        "制度の案内・受入ポストの公開、応募フォーム (自動保存・入力チェック・確認画面)",
+        "受入部署の審査 (受入可否・評価点・所見)、勤務条件の提案、部署長の承認/差戻し、受入準備チェック、受入ポストの登録",
+        "人事の申請管理 (一覧・詳細 12 タブ)、法令 18 項目・社内規程 5 項目のチェック、覚書、書類 6 種の発行、再交渉 (勤務条件の版管理)",
+        "マッチング (応募内容と受入ポストの照合)、受入部署への検討依頼",
+        "期限の自動設定 (営業日・祝日・会社休日)、自動催促・エスカレーション、メール・画面内通知・Webhook・REST API・CSV",
+        "項目 × アカウントの権限 (非表示/伏字/閲覧/編集・出力可否・履歴閲覧可否)、汎用ページ",
+        "申請ごとのチャット、監査ログ (ハッシュ連鎖)、Microsoft Entra ID によるサインイン"
+       ]
+      },
+      {
+       "h3": "対象外 (コード上に実装が無いもの)"
+      },
+      {
+       "ul": [
+        "給与計算・社会保険の届出そのもの (締結済み契約の CSV・API 出力までを行う)",
+        "電子署名 (書類は画面での受領確認で締結とする)",
+        "複数台構成での監査ログの直列化 (1 プロセス内の SemaphoreSlim で直列化。コメントに複数台では DB ロックに置き換える旨がある)"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "前提",
+     "blocks": [
+      {
+       "ul": [
+        "SQL Server LocalDB に専用インスタンス Reemploy を作成して使う (起動スクリプトが無ければ作成する)。",
+        "既定ではメールを送信せず App_Data/mail に .eml ファイルとして出力する (Mail:Mode = Pickup)。",
+        "Entra ID 連携は設定 (EntraId:Enabled・TenantId・ClientId・シークレット) がそろったときだけ有効になる。実テナントでの連携テストは未実施 (README の記載)。",
+        "既定の会社名・制度値はサンプルであり、画面「規程・制度値」で変更する前提である。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "blocks": [
+      {
+       "diagram": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 780 430' font-family='Yu Gothic UI, Meiryo, sans-serif' font-size='12'><rect width='780' height='430' fill='#ffffff'/><rect x='16' y='20' width='150' height='190' rx='8' fill='#f6f1e6' stroke='#a8916a'/><text x='28' y='42' font-weight='bold' fill='#6b5530'>ブラウザ</text><text x='28' y='66'>応募者 /My /Apply</text><text x='28' y='86'>受入部署 /Dept</text><text x='28' y='106'>人事 /Hr</text><text x='28' y='126'>人事管理者 /Hr/Admin</text><text x='28' y='150' fill='#5b6b7f'>Cookie 認証</text><text x='28' y='168' fill='#5b6b7f'>または Entra ID</text><text x='28' y='186' fill='#5b6b7f'>(OIDC + PKCE)</text><rect x='16' y='230' width='150' height='70' rx='8' fill='#f1edf6' stroke='#8a7aa6'/><text x='28' y='252' font-weight='bold' fill='#4f3f6b'>外部システム</text><text x='28' y='272'>REST API (X-Api-Key)</text><text x='28' y='290'>Webhook 受信側</text><rect x='196' y='20' width='370' height='300' rx='8' fill='#f3f6fa' stroke='#7b8da6'/><text x='210' y='42' font-weight='bold' fill='#2f4f6f'>Reemploy.Web (ASP.NET Core 10, http://localhost:5300)</text><rect x='210' y='54' width='166' height='112' rx='6' fill='#e3ecf6' stroke='#7b8da6'/><text x='220' y='74' font-weight='bold'>Razor Pages</text><text x='220' y='94'>34 ページ・業務ハンドラー</text><text x='220' y='112'>権限: フォルダー単位</text><text x='220' y='130'>CSRF・レート制限</text><text x='220' y='148'>セキュリティヘッダー</text><rect x='388' y='54' width='166' height='112' rx='6' fill='#e3ecf6' stroke='#7b8da6'/><text x='398' y='74' font-weight='bold'>REST API /api/v1</text><text x='398' y='94'>/applications</text><text x='398' y='112'>/applications/{no}</text><text x='398' y='130'>/contracts</text><text x='398' y='148'>POST /employees</text><rect x='210' y='176' width='344' height='30' rx='6' fill='#e3ecf6' stroke='#7b8da6'/><text x='220' y='196'>AutomationWorker (催促・メール/Webhook の送信)</text><rect x='210' y='216' width='344' height='94' rx='6' fill='#e8f2ec' stroke='#6f9a80'/><text x='220' y='236' font-weight='bold' fill='#2f5f45'>Reemploy.Core</text><text x='220' y='256'>Workflow / ComplianceEngine / DeadlineService / Matching</text><text x='220' y='274'>Documents (HTML・DOCX) / ChatService / FieldPolicy</text><text x='220' y='292'>Notifier・Dispatcher / Integration / AppDbContext (監査)</text><rect x='604' y='40' width='160' height='130' rx='8' fill='#f6f1e6' stroke='#a8916a'/><text x='616' y='62' font-weight='bold' fill='#6b5530'>SQL Server LocalDB</text><text x='616' y='84'>(localdb)\\Reemploy</text><text x='616' y='104'>DB: ReemployDb</text><text x='616' y='124'>41 テーブル</text><text x='616' y='144'>EF Core マイグレーション 3</text><rect x='604' y='190' width='160' height='60' rx='8' fill='#f7f7f7' stroke='#9aa5b1'/><text x='616' y='212' font-weight='bold'>メール</text><text x='616' y='232'>.eml 出力 または SMTP</text><rect x='604' y='262' width='160' height='58' rx='8' fill='#f1edf6' stroke='#8a7aa6'/><text x='616' y='284' font-weight='bold' fill='#4f3f6b'>Microsoft Entra ID</text><text x='616' y='304'>OpenID Connect</text><line x1='166' y1='110' x2='210' y2='110' stroke='#5b6b7f' stroke-width='1.5'/><line x1='166' y1='265' x2='388' y2='160' stroke='#5b6b7f' stroke-width='1.5'/><line x1='554' y1='260' x2='604' y2='110' stroke='#5b6b7f' stroke-width='1.5'/><line x1='554' y1='192' x2='604' y2='220' stroke='#5b6b7f' stroke-width='1.5'/><line x1='566' y1='300' x2='604' y2='292' stroke='#5b6b7f' stroke-width='1.5'/><rect x='196' y='340' width='568' height='74' rx='8' fill='#f7f7f7' stroke='#9aa5b1'/><text x='210' y='362' font-weight='bold'>起動・運用 (Windows)</text><text x='210' y='382'>launch.ps1: LocalDB 起動 → publish\\Reemploy.Web.exe を裏で起動 → 応答確認 → ブラウザ</text><text x='210' y='402'>start.cmd (dotnet run) / stop.cmd / test.cmd / reset-db.cmd、ログは logs\\</text></svg>",
+       "cap": "システム構成図",
+       "desc": "ブラウザから Razor Pages を、外部システムから REST API を使う。業務処理は Core にまとめ、EF Core で LocalDB の ReemployDb を読み書きする。BackgroundService が催促とメール・Webhook の送信を行い、Entra ID はサインインにだけ使う。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタック",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "名称・版",
+         "用途"
+        ],
+        "widths": [
+         "32mm",
+         "70mm",
+         "78mm"
+        ],
+        "rows": [
+         [
+          "言語・実行環境",
+          ".NET 10 (net10.0)、C#",
+          "全プロジェクト"
+         ],
+         [
+          "Web",
+          "ASP.NET Core 10 Razor Pages、Cookie 認証、レート制限、BackgroundService",
+          "画面・API・自動処理"
+         ],
+         [
+          "認証 (任意)",
+          "Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.*",
+          "Entra ID サインイン (認可コード + PKCE)"
+         ],
+         [
+          "ORM",
+          "Microsoft.EntityFrameworkCore.SqlServer 10.0.* (Design 10.0.*)",
+          "DB アクセス・マイグレーション"
+         ],
+         [
+          "脆弱性対応",
+          "System.Security.Cryptography.Pkcs 10.0.13",
+          "推移的依存の修正版を直接指定"
+         ],
+         [
+          "DB",
+          "SQL Server LocalDB (専用インスタンス Reemploy)",
+          "ReemployDb"
+         ],
+         [
+          "フロント",
+          "site.css・site.js (自作。外部ライブラリなし)",
+          "自動保存・ステップ表示・チャットのポーリング等"
+         ],
+         [
+          "文書",
+          "HTML と DOCX の自作生成 (外部パッケージなし)",
+          "書類 6 種"
+         ],
+         [
+          "テスト",
+          "xUnit 2.9.3、xunit.runner.visualstudio 3.1.4、Microsoft.NET.Test.Sdk 17.14.1、Microsoft.AspNetCore.Mvc.Testing 10.0.*、coverlet.collector 6.0.4",
+          "単体・結合・Web テスト"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "動作環境",
+     "blocks": [
+      {
+       "items": [
+        [
+         "サーバー",
+         "Windows 11 上で Kestrel (http://localhost:5300)。publish\\Reemploy.Web.exe (Release) を launch.ps1 が起動する"
+        ],
+        [
+         "DB",
+         "SQL Server LocalDB。接続文字列 Server=(localdb)\\Reemploy; Database=ReemployDb; Trusted_Connection=True"
+        ],
+        [
+         "クライアント",
+         "Web ブラウザ (JavaScript 有効)。印刷・Word 形式 (DOCX) の保存に対応"
+        ],
+        [
+         "任意",
+         "SMTP サーバー (Mail:Mode=Smtp)、Microsoft Entra ID テナント"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "ソリューション・フォルダー構成",
+     "blocks": [
+      {
+       "code": "Reemploy.slnx\nsrc/Reemploy.Core/     ドメイン・ワークフロー・法令チェック・期限・書類・チャット・連携・DbContext (監査ログ)\n  Domain/      Entities.cs (41 エンティティ), Enums.cs (25 列挙型)\n  Data/        AppDbContext.cs, Seeder.cs, SeedMasters.cs, Migrations/ (Initial, Matching, EntraId)\n  Services/    Workflow, ComplianceEngine, DeadlineService, BusinessCalendar, Matching, Automation, Notifier,\n               Integration, FieldPolicy, ChatService, Documents, EntraSignIn, Labels, Policy\nsrc/Reemploy.Web/      画面 (Razor Pages)・認証・REST API・自動処理\n  Program.cs, appsettings.json, Infrastructure/ (Infrastructure, EntraId, IntegrationApi, FormBinding, Ui)\n  Pages/       Index, Error, Apply/, Auth/, My/, Dept/, Hr/, Hr/Admin/, Chat/, Documents/, Notifications/, Shared/\n  wwwroot/     css/site.css, js/site.js, favicon.svg\n  App_Data/mail/  Pickup 方式のメール出力先\ntests/Reemploy.Tests/  単体・ワークフロー結合・Web テスト\ndocs/                  設計書 (HTML)・機能説明書 (PDF)\npublish/               Release 版\nlaunch.ps1, start.cmd, stop.cmd, test.cmd, reset-db.cmd, logs/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能 ID",
+         "機能名",
+         "概要",
+         "主な実装"
+        ],
+        "widths": [
+         "15mm",
+         "36mm",
+         "83mm",
+         "46mm"
+        ],
+        "rows": [
+         [
+          "F-01",
+          "認証",
+          "ID/パスワード (PBKDF2)・ロックアウト・招待リンクでの初回設定・パスワード変更・Entra ID サインイン",
+          "Login, Activate, ChangePassword, EntraSignIn"
+         ],
+         [
+          "F-02",
+          "制度案内",
+          "制度の流れ・募集中の受入ポスト・FAQ を表示",
+          "Pages/Index"
+         ],
+         [
+          "F-03",
+          "応募",
+          "基本情報の確認 + 4 区分の入力 + 確認の 6 ステップ。自動保存・入力チェック・希望ポスト選択・電子交付の希望",
+          "Apply, Workflow.SaveFieldsAsync/SubmitAsync"
+         ],
+         [
+          "F-04",
+          "再雇用確認ページ",
+          "状況・段階・いまやること・期限・覚書の回答・書類の閲覧と受領・合意条件・見直しの申出・取下げ",
+          "My/Index, My/Memorandum, My/Page"
+         ],
+         [
+          "F-05",
+          "受入部署の審査",
+          "受入可否・評価点 3 種・所見・受入不可理由、勤務条件の提案、提出、部署長の承認/差戻し、受入準備チェック",
+          "Dept/Review, Workflow"
+         ],
+         [
+          "F-06",
+          "受入ポスト",
+          "受入部署が募集枠 (勤務形態・日数・勤務地・賃金幅・人数) を登録・公開/停止",
+          "Dept/Posts"
+         ],
+         [
+          "F-07",
+          "人事ダッシュボード・申請一覧",
+          "工程ごとの件数・対応が必要な申請・定年到達予定・自動処理状況。一覧の絞り込み・並べ替え・一括催促・CSV",
+          "Hr/Index, Hr/Applications"
+         ],
+         [
+          "F-08",
+          "申請詳細 (12 タブ)",
+          "概要・申請内容・確認事項・部署審査・勤務条件・法令/規程チェック・覚書・書類・再交渉・期限/催促・チャット・変更履歴",
+          "Hr/Application"
+         ],
+         [
+          "F-09",
+          "法令・規程チェック",
+          "法令 L01〜L18・規程 P01〜P05 を自動判定し、人事が最終判断。全件判断で人事確認を完了",
+          "ComplianceEngine"
+         ],
+         [
+          "F-10",
+          "覚書",
+          "勤務条件から条項を作成・編集し本人へ送付。本人は条項ごとに確認/相違を回答。内容ハッシュで改ざん検知",
+          "Workflow, My/Memorandum"
+         ],
+         [
+          "F-11",
+          "書類発行・受領",
+          "書類 6 種 (再雇用決定通知書・労働条件通知書兼雇用契約書・覚書・待遇説明書・特例説明書・変更合意書) を発行、印刷・DOCX、受領確認で締結",
+          "Documents, Documents/View"
+         ],
+         [
+          "F-12",
+          "再交渉",
+          "合意後の条件見直し。新しい版の勤務条件・差分表示・変更合意書・経緯の記録・取消し",
+          "Workflow.OpenRenegotiationAsync 他"
+         ],
+         [
+          "F-13",
+          "マッチング・検討依頼",
+          "応募内容とポストの照合 (100 点満点)。人事は部署割当・検討依頼の送信/取下げ、部署は受入意向・依頼への回答",
+          "MatchingService, Hr/Matching, Dept/Matching"
+         ],
+         [
+          "F-14",
+          "期限管理",
+          "受付時に 5 工程の期限を自動設定 (営業日・祝日・会社休日・定年に収まらなければ圧縮)。手動変更・再計算",
+          "DeadlineService, BusinessCalendar"
+         ],
+         [
+          "F-15",
+          "自動催促・通知",
+          "期限前の催促・期限超過のエスカレーション・状態変化の通知を既定文メールと画面内通知で送る",
+          "AutomationRunner, Notifier, AutomationWorker"
+         ],
+         [
+          "F-16",
+          "チャット",
+          "申請ごとのスレッド。参加者以外は人事管理者でも閲覧不可。添付・未読・10 秒ポーリング",
+          "ChatService, Chat/Thread"
+         ],
+         [
+          "F-17",
+          "社員マスタ・招待",
+          "社員 CSV/API 取込、定年到達予定者へのアカウント作成と招待、未応募者への一括案内",
+          "IntegrationService, Hr/Employees"
+         ],
+         [
+          "F-18",
+          "集計・報告",
+          "高年齢者雇用状況等報告の基礎数値・部署別人数・運用指標・年齢/勤務形態。CSV 出力",
+          "Hr/Reports"
+         ],
+         [
+          "F-19",
+          "項目・権限の管理",
+          "申請/汎用ページの項目定義、項目 × アカウントの権限マトリクス、汎用ページの表示設定",
+          "Hr/Admin/Forms, FieldEdit, Permissions"
+         ],
+         [
+          "F-20",
+          "マスタ・設定の管理",
+          "期限ルール・会社休日、メール既定文、規程・制度値・最低賃金、アカウント・部署・拠点",
+          "Hr/Admin/*"
+         ],
+         [
+          "F-21",
+          "データ連携",
+          "API キー発行/失効、Webhook 宛先 (HMAC 署名)、締結済み契約 CSV、REST API",
+          "Hr/Admin/Integration, IntegrationApi"
+         ],
+         [
+          "F-22",
+          "監査ログ",
+          "全変更・閲覧をハッシュ連鎖で記録し、連鎖の検証で改ざんを検知",
+          "AppDbContext, Hr/Admin/Audit"
+         ],
+         [
+          "F-23",
+          "画面内通知",
+          "通知一覧・開くと既読・すべて既読",
+          "Notifications/Index"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "応募から締結までの処理 (F-03〜F-12)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "処理",
+         "入力",
+         "処理内容",
+         "出力・例外"
+        ],
+        "widths": [
+         "26mm",
+         "30mm",
+         "82mm",
+         "42mm"
+        ],
+        "rows": [
+         [
+          "下書き作成",
+          "応募者",
+          "GetOrCreateDraftAsync: 応募者の下書き申請を作るか既存を返す。定年退職日と開始予定日 (翌日) を社員マスタと規程から決める",
+          "Draft の申請"
+         ],
+         [
+          "項目保存 (自動保存)",
+          "項目キー→値",
+          "SaveFieldsAsync: 権限が編集の項目だけ保存し、FieldValidator で検証 (必須は提出時)",
+          "項目→エラー文"
+         ],
+         [
+          "提出",
+          "申請 ID",
+          "ValidateForSubmitAsync で全項目を検証 → 申請番号採番 (RE-年-5桁) → DeptReview へ遷移 → 期限設定 → 通知・メール (APPLY_RECEIVED 等)・Webhook application.submitted",
+          "検証エラーは提出不可"
+         ],
+         [
+          "審査の保存/提出",
+          "受入可否・評価点・所見・不可理由・勤務条件案",
+          "SaveReviewAsync / SubmitReviewAsync。提出で部署長承認待ち (DeptApproval) へ",
+          "部署メンバー以外は不可"
+         ],
+         [
+          "部署長の承認/差戻し",
+          "コメント",
+          "ApproveReviewAsync で HrCheck へ (受入不可でも人事が判断)、ReturnReviewAsync で DeptReview へ戻す",
+          "承認者 (IsDeptApprover) のみ"
+         ],
+         [
+          "法令チェック実行",
+          "申請 ID",
+          "RunComplianceAsync: 最新の勤務条件で 23 項目を判定し ComplianceChecks に回次 (Round) 付きで保存",
+          "判定件数"
+         ],
+         [
+          "最終判断",
+          "結果・コメント",
+          "SetCheckResultAsync: 自動判定を確認・上書き (FinalResult)",
+          "-"
+         ],
+         [
+          "人事確認の完了",
+          "申請 ID",
+          "CompleteHrCheckAsync: 最新回のチェックが現在の勤務条件の版に対するもので、その後に条件が変更されておらず、全項目に最終判断があり NG・警告が残っておらず、受入部署の判断が受入不可でなければ、勤務条件を確定 (Fixed) し覚書を作成 (MemoPreparing)",
+          "条件を満たさなければ WorkflowException"
+         ],
+         [
+          "覚書の送付",
+          "条項の編集",
+          "UpdateMemoClauseAsync → SendMemoAsync: 内容ハッシュを記録し MemoConfirming へ。本人へ通知・メール MEMO_SENT",
+          "-"
+         ],
+         [
+          "覚書の回答",
+          "条項ごとの確認/コメント",
+          "RespondMemoAsync: 送付時のハッシュと照合。全条項確認なら MemoAgreed (勤務条件を Agreed)、相違があれば MemoDisputed。回答の IP・User-Agent を記録",
+          "ハッシュ不一致は回答不可"
+         ],
+         [
+          "相違後の修正",
+          "条件変更の有無・理由",
+          "ReviseAfterDisputeAsync: 条件を変えるなら新しい版を作り HrCheck へ、変えないなら覚書を作り直して MemoPreparing へ",
+          "-"
+         ],
+         [
+          "書類発行",
+          "申請 ID",
+          "IssueDocumentsAsync: 書類一式を HTML と構造化本文 (BlocksJson) で保存、書類番号採番、内容ハッシュ、保存期限 (Law.RetentionYears)。DocsIssued へ",
+          "-"
+         ],
+         [
+          "受領確認",
+          "書類 ID",
+          "ConfirmReceiptAsync: 本人が受領確認 (書面交付の場合は人事が代理記録し監査ログに RECEIPT_BY_HR を残す。受入部署は不可)。全書類の受領で Contracted、Webhook contract.concluded",
+          "-"
+         ],
+         [
+          "再交渉",
+          "区分・理由",
+          "OpenRenegotiationAsync で Renegotiating へ。StartRenegotiationDraftAsync で新しい版、以後は人事確認から再実施。CancelRenegotiationAsync で元の状態 (ReturnStatus) へ戻す",
+          "-"
+         ],
+         [
+          "見送り・取下げ",
+          "理由",
+          "RejectAsync (人事) / WithdrawAsync (本人・人事)。終了状態へ遷移し理由を記録、Webhook application.rejected / withdrawn",
+          "-"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "その他の業務処理 (F-13〜F-23)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "処理",
+         "処理内容",
+         "例外・制約"
+        ],
+        "widths": [
+         "32mm",
+         "104mm",
+         "44mm"
+        ],
+        "rows": [
+         [
+          "受入部署の割当",
+          "AssignDepartmentAsync: 受入部署を割り当て (理由付き) 審査を依頼。メール DEPT_ASSIGNED",
+          "人事のみ"
+         ],
+         [
+          "人事担当の変更",
+          "ChangeHrOwnerAsync",
+          "人事のみ"
+         ],
+         [
+          "説明記録",
+          "AddExplanationAsync: 種類・日時・方法・資料・内容を記録 (待遇差の説明など)",
+          "-"
+         ],
+         [
+          "検討依頼",
+          "DraftRequestAsync で既定文 CONSIDER_REQUEST に応募内容を差し込んだ文面を作り、人事が編集して部署へ送信。{{宛先部署}}・{{回答期限}} は送信時に置換。回答期限の既定は 5 営業日",
+          "部署は「検討する/困難」で回答"
+         ],
+         [
+          "受入意向",
+          "受入部署が自部署ポストに合う応募者について意向 (メッセージ付き) を人事へ伝える",
+          "-"
+         ],
+         [
+          "期限の変更",
+          "ChangeAsync (理由必須) / ApplyAsync で工程以降を組み直し (OriginalDueDate を保持)",
+          "-"
+         ],
+         [
+          "手動催促",
+          "SendManualAsync: 一覧で選んだ申請へ既定文で催促 (送り先の種類を選択)",
+          "-"
+         ],
+         [
+          "未応募者の案内",
+          "InviteUnappliedAsync: 定年到達予定で未応募の社員に APPLY_INVITATION を送る",
+          "-"
+         ],
+         [
+          "社員取込",
+          "ImportEmployeesAsync: CSV (BOM 付き UTF-8 優先、不正なら Shift_JIS) を取り込み、新規/更新。定年が 180 日以内に来る社員には応募者アカウントと招待 URL (有効 14 日) を作る",
+          "拠点コード未登録は警告し空で取込"
+         ],
+         [
+          "チャット",
+          "スレッド作成 (人事のみ、参加者は本人・現在の受入部署・人事に限る)、投稿・添付 (上限 Chat.MaxAttachmentMB = 5MB)、参加者の追加/除外 (除外者は過去分も閲覧不可)",
+          "参加者以外は 404"
+         ],
+         [
+          "監査ログ検証",
+          "VerifyAsync: 先頭からハッシュを再計算し PrevHash との連鎖を確認",
+          "不一致の行を報告"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧 (応募者・共通)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "パス",
+         "ファイル / PageModel",
+         "役割",
+         "ハンドラー"
+        ],
+        "widths": [
+         "14mm",
+         "34mm",
+         "44mm",
+         "46mm",
+         "42mm"
+        ],
+        "rows": [
+         [
+          "S-01",
+          "/",
+          "Pages/Index (IndexModel)",
+          "制度の案内・手続の流れ・募集中の受入ポスト・FAQ (匿名可。職員は自分のホームへ転送)",
+          "GET"
+         ],
+         [
+          "S-02",
+          "/Account/Login",
+          "Auth/Login (LoginModel)",
+          "ログイン。Entra ID ボタン。?local=1 で ID 欄を強制表示",
+          "GET, POST"
+         ],
+         [
+          "S-03",
+          "/Account/EntraSignIn",
+          "Program.cs (Minimal API)",
+          "Entra ID のサインイン開始 (Challenge)",
+          "GET"
+         ],
+         [
+          "S-04",
+          "/Account/Activate",
+          "Auth/Activate (ActivateModel)",
+          "招待リンクから初回パスワードを設定",
+          "GET, POST"
+         ],
+         [
+          "S-05",
+          "/Account/ChangePassword",
+          "Auth/ChangePassword",
+          "パスワード変更 (要ログイン)",
+          "GET, POST"
+         ],
+         [
+          "S-06",
+          "/Account/Logout",
+          "Auth/Logout",
+          "ログアウト",
+          "GET, POST"
+         ],
+         [
+          "S-07",
+          "/Account/Denied",
+          "Auth/Denied",
+          "権限なし",
+          "GET"
+         ],
+         [
+          "S-08",
+          "/Error",
+          "Pages/Error",
+          "エラー表示 (状態コード付き)",
+          "GET"
+         ],
+         [
+          "S-09",
+          "/Apply",
+          "Apply/Index",
+          "応募フォーム 6 ステップ",
+          "GET, Autosave, Save, Submit"
+         ],
+         [
+          "S-10",
+          "/My",
+          "My/Index",
+          "再雇用確認ページ",
+          "GET, Receipt, Renegotiate, Withdraw"
+         ],
+         [
+          "S-11",
+          "/My/Memorandum",
+          "My/Memorandum",
+          "覚書の確認・回答",
+          "GET, POST"
+         ],
+         [
+          "S-12",
+          "/My/Page/{code}",
+          "My/Page",
+          "確認事項 (汎用ページ) の入力",
+          "GET, POST"
+         ],
+         [
+          "S-13",
+          "/Documents/View/{id}",
+          "Documents/View",
+          "書類の表示・印刷・DOCX・受領確認",
+          "GET, Docx, Receipt"
+         ],
+         [
+          "S-14",
+          "/Chat, /Chat/Thread/{id}",
+          "Chat/Thread (ThreadModel)",
+          "チャット一覧とスレッド",
+          "GET, Messages, Attachment, POST, Member"
+         ],
+         [
+          "S-15",
+          "/Notifications",
+          "Notifications/Index",
+          "画面内通知",
+          "GET, Open, ReadAll"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面一覧 (受入部署・人事)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "パス",
+         "ファイル / PageModel",
+         "役割",
+         "ハンドラー"
+        ],
+        "widths": [
+         "14mm",
+         "34mm",
+         "44mm",
+         "46mm",
+         "42mm"
+        ],
+        "rows": [
+         [
+          "S-20",
+          "/Dept",
+          "Dept/Index (Dept.cs IndexModel)",
+          "審査・受入一覧 (自部署に割り当てられた申請)",
+          "GET"
+         ],
+         [
+          "S-21",
+          "/Dept/Review/{id}",
+          "Dept/Review (ReviewModel)",
+          "審査・勤務条件の提案・部署長承認・受入準備・応募内容",
+          "GET, Save, Submit, Approve, Return, Onboarding"
+         ],
+         [
+          "S-22",
+          "/Dept/Posts",
+          "Dept/Posts (PostsModel)",
+          "受入ポストの管理",
+          "GET, Save"
+         ],
+         [
+          "S-23",
+          "/Dept/Matching",
+          "Dept/Matching",
+          "自部署ポストに合う応募者・検討依頼への回答",
+          "GET, Interest, Respond"
+         ],
+         [
+          "S-30",
+          "/Hr",
+          "Hr/Index (Hr.cs IndexModel)",
+          "人事ダッシュボード",
+          "GET"
+         ],
+         [
+          "S-31",
+          "/Hr/Applications",
+          "Hr/Applications",
+          "申請一覧 (絞り込み・並べ替え・一括催促・CSV)",
+          "GET, Export, Remind"
+         ],
+         [
+          "S-32",
+          "/Hr/Application/{id}?tab=",
+          "Hr/Application (+ _Tab*.cshtml)",
+          "申請詳細 12 タブ",
+          "GET + 24 種の POST"
+         ],
+         [
+          "S-33",
+          "/Hr/Matching",
+          "Hr/Matching",
+          "マッチング・合うポストが無い応募者・検討依頼",
+          "GET, Assign, AssignDept, Send, Withdraw"
+         ],
+         [
+          "S-34",
+          "/Hr/Employees",
+          "Hr/Employees (HrMore.cs)",
+          "社員マスタ取込・定年到達予定者・招待・一括案内",
+          "GET, Import, Invite, Announce, Template"
+         ],
+         [
+          "S-35",
+          "/Hr/Automation",
+          "Hr/Automation (HrMore.cs)",
+          "自動催促ルール・今すぐ実行・メール履歴・Webhook 配信",
+          "GET, Run, Rule, Retry"
+         ],
+         [
+          "S-36",
+          "/Hr/Reports",
+          "Hr/Reports (HrMore.cs)",
+          "集計・報告と CSV",
+          "GET, Csv"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面一覧 (人事管理者)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "パス",
+         "PageModel (Admin.cs)",
+         "役割",
+         "ハンドラー"
+        ],
+        "widths": [
+         "14mm",
+         "34mm",
+         "36mm",
+         "54mm",
+         "42mm"
+        ],
+        "rows": [
+         [
+          "S-40",
+          "/Hr/Admin/Forms",
+          "FormsModel",
+          "申請ページ・汎用ページの項目一覧、汎用ページの追加・編集",
+          "GET, Page"
+         ],
+         [
+          "S-41",
+          "/Hr/Admin/FieldEdit",
+          "FieldEditModel",
+          "項目の編集 (型・選択肢・必須・制約・既定権限・アカウント別設定)",
+          "GET, POST, Override"
+         ],
+         [
+          "S-42",
+          "/Hr/Admin/Permissions",
+          "PermissionsModel",
+          "項目 × アカウントの権限マトリクス (既定と同じ値は個別設定を持たない)",
+          "GET, POST"
+         ],
+         [
+          "S-43",
+          "/Hr/Admin/Deadlines",
+          "DeadlinesModel",
+          "期限ルール・会社休日",
+          "GET, Rule, Holiday"
+         ],
+         [
+          "S-44",
+          "/Hr/Admin/Templates",
+          "TemplatesModel",
+          "メール既定文の編集 (差込のプレビュー)",
+          "GET, POST"
+         ],
+         [
+          "S-45",
+          "/Hr/Admin/Integration",
+          "IntegrationModel",
+          "API キー・Webhook・締結済み契約 CSV",
+          "GET, Key, Revoke, Webhook, Contracts"
+         ],
+         [
+          "S-46",
+          "/Hr/Admin/Settings",
+          "SettingsModel",
+          "規程・制度値と最低賃金",
+          "GET, POST, Wage"
+         ],
+         [
+          "S-47",
+          "/Hr/Admin/Accounts",
+          "AccountsModel",
+          "アカウント・部署・拠点の管理、Entra 紐付け解除、招待の再発行",
+          "GET, Save, UnlinkEntra, Reset, Dept, Location"
+         ],
+         [
+          "S-48",
+          "/Hr/Admin/Audit",
+          "AuditModel",
+          "変更履歴 (監査ログ) と改ざん検知",
+          "GET, Verify"
+         ]
+        ]
+       }
+      },
+      {
+       "note": "画面撮影用の /__shot (指定アカウントでサインインして転送) は、開発環境かつ Demo:ScreenshotMode=true のときだけ登録され、本番では存在しない。"
+      }
+     ]
+    },
+    {
+     "title": "申請詳細のタブと操作",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "タブ (tab=)",
+         "表示内容",
+         "操作 (POST ハンドラー)"
+        ],
+        "widths": [
+         "30mm",
+         "74mm",
+         "76mm"
+        ],
+        "rows": [
+         [
+          "overview 概要",
+          "状態・段階・担当・受入部署・期限",
+          "Owner (担当変更), Assign (部署割当), Reject (見送り), Withdraw (取下げ), ReturnDept (部署へ差戻し)"
+         ],
+         [
+          "answers 申請内容",
+          "応募の入力値 (権限に応じて非表示/伏字)",
+          "-"
+         ],
+         [
+          "pages 確認事項",
+          "汎用ページの入力",
+          "Page (人事が入力するページの保存)"
+         ],
+         [
+          "review 部署審査",
+          "審査の回次・評価・所見・承認",
+          "-"
+         ],
+         [
+          "conditions 勤務条件",
+          "版の一覧・編集・賃金項目の比較・差分・説明記録",
+          "Condition (保存), Explanation (説明記録)"
+         ],
+         [
+          "compliance 法令・規程チェック",
+          "23 項目の自動判定と最終判断",
+          "RunCheck (実行), Judge (最終判断), CompleteCheck (人事確認完了)"
+         ],
+         [
+          "memo 覚書",
+          "条項・回答・相違",
+          "Clause (条項編集), SendMemo (送付), Revise (相違後の修正)"
+         ],
+         [
+          "docs 書類",
+          "発行書類・受領状況",
+          "Issue (発行), Receipt (受領の代行記録)"
+         ],
+         [
+          "reneg 再交渉",
+          "再交渉の記録・差分",
+          "Renegotiate (開始), RenegDraft (新しい版), RenegCancel (取消し)"
+         ],
+         [
+          "deadlines 期限・催促",
+          "工程ごとの期限・圧縮・催促回数",
+          "Deadline (変更), Recalc (再計算), Remind (催促)"
+         ],
+         [
+          "chat チャット",
+          "参加しているスレッド",
+          "Thread (スレッド作成)"
+         ],
+         [
+          "history 変更履歴",
+          "状態履歴と監査ログ (履歴閲覧権限に従う)",
+          "-"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面遷移",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "起点",
+         "操作",
+         "遷移先"
+        ],
+        "widths": [
+         "44mm",
+         "76mm",
+         "60mm"
+        ],
+        "rows": [
+         [
+          "S-01 /",
+          "ログイン",
+          "S-02 → 役割のホーム (応募者 /My、受入部署 /Dept、人事 /Hr)"
+         ],
+         [
+          "招待メール",
+          "リンク",
+          "S-04 → パスワード設定後 S-02"
+         ],
+         [
+          "S-10 /My",
+          "応募する / 覚書を確認 / 書類 / 確認事項 / チャット",
+          "S-09 / S-11 / S-13 / S-12 / S-14"
+         ],
+         [
+          "S-20 /Dept",
+          "申請を選ぶ",
+          "S-21"
+         ],
+         [
+          "S-30 /Hr",
+          "工程の件数・対応が必要な申請",
+          "S-31 → S-32 (各タブ)"
+         ],
+         [
+          "S-32",
+          "書類・チャット",
+          "S-13 / S-14"
+         ],
+         [
+          "S-15 通知",
+          "通知を開く",
+          "通知のリンク先 (既読化)"
+         ],
+         [
+          "メニュー (_Layout)",
+          "人事管理者のみ「設定」群",
+          "S-40〜S-48"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "主な画面イメージ",
+     "break": true,
+     "blocks": [
+      {
+       "p": "以下は機能説明書 (docs/manual/img) の既存画像である。撮影後のソース変更は Reemploy.Core.csproj の依存パッケージ指定だけで、画面のコードは変わっていない。"
+      },
+      {
+       "img": "img/02_login.png",
+       "cap": "S-02 ログイン",
+       "desc": "ログイン ID とパスワードでログインする画面。Entra ID が有効な場合はサインインのボタンも表示される。",
+       "width": "70%"
+      },
+      {
+       "img": "img/03_apply_step1.png",
+       "cap": "S-09 応募フォーム (基本情報の確認)",
+       "desc": "上部にステップの一覧があり、1 ステップ目は人事システムに登録された基本情報を確認する。入力は自動保存される。",
+       "width": "80%"
+      },
+      {
+       "img": "img/20_hr_dashboard.png",
+       "cap": "S-30 人事ダッシュボード",
+       "desc": "工程ごとの件数、自分の担当分と期限超過の申請、定年到達予定と応募状況、自動処理と最近の動きを表示する。",
+       "width": "70%"
+      },
+      {
+       "img": "img/21_hr_list.png",
+       "cap": "S-31 申請一覧",
+       "desc": "状態・期限・部署などで絞り込み・並べ替えし、選んだ申請へ一括催促や CSV 出力を行う。",
+       "width": "70%"
+      },
+      {
+       "img": "img/22_hr_overview.png",
+       "cap": "S-32 申請詳細 (概要タブ)",
+       "desc": "12 のタブで申請の全情報を扱う。概要タブでは状態・担当・受入部署・期限を確認し、割当・見送り・取下げなどを行う。",
+       "width": "70%"
+      },
+      {
+       "img": "img/42_admin_permissions.png",
+       "cap": "S-42 権限マトリクス",
+       "desc": "項目 × アカウントで非表示・伏字・閲覧・編集を設定する。役割の既定と同じ値は個別設定を持たない。",
+       "width": "70%"
+      }
+     ]
+    },
+    {
+     "title": "主な入力項目の検証規則",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "対象",
+         "規則"
+        ],
+        "widths": [
+         "40mm",
+         "140mm"
+        ],
+        "rows": [
+         [
+          "申請/汎用ページの項目",
+          "FieldValidator: 必須、最小/最大文字数、数値の最小/最大、正規表現 (Pattern と PatternMessage)、選択肢に含まれること、「その他:」の自由記述、メール・電話の形式。提出時に全項目を検証"
+         ],
+         [
+          "パスワード",
+          "12 文字以上で英字と数字を含む (Passwords.Validate)"
+         ],
+         [
+          "ログイン",
+          "5 回連続失敗で 15 分ロック。送信は IP ごとに 5 分あたり 20 回まで (Security:LoginAttemptsPer5Minutes)"
+         ],
+         [
+          "状態遷移",
+          "Workflow.Transitions にない遷移は WorkflowException"
+         ],
+         [
+          "人事確認の完了",
+          "全チェック項目に最終判断があり NG・警告が残っていないこと、チェック後に勤務条件が変わっていないこと、受入部署の判断が受入不可でないこと"
+         ],
+         [
+          "覚書の回答",
+          "送付時の内容ハッシュと現在の内容が一致すること"
+         ],
+         [
+          "期限の手動変更",
+          "理由が必須"
+         ],
+         [
+          "チャット添付",
+          "Chat.MaxAttachmentMB (既定 5MB) 以下"
+         ],
+         [
+          "フォーム送信",
+          "ASP.NET Core の偽造防止トークン (AJAX はヘッダー X-CSRF-TOKEN)"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "データベース",
+     "blocks": [
+      {
+       "items": [
+        [
+         "DB",
+         "ReemployDb (LocalDB インスタンス Reemploy)。テストは ReemployDb_Test / ReemployDb_WebTest"
+        ],
+        [
+         "作成方法",
+         "起動時に EF Core のマイグレーションを適用 (MigrateAsync)。マイグレーションは 20261006112745_Initial、20261007123639_Matching、20261007125407_EntraId の 3 つ"
+        ],
+        [
+         "初期データ",
+         "マスタ (拠点 13・部署・項目定義・汎用ページ 3・期限ルール 5・自動催促ルール・メール既定文・規程値・最低賃金) を投入。Demo:Seed=true ならデモデータ (申請 14 件・各状態) とマッチング用デモも投入"
+        ],
+        [
+         "金額の精度",
+         "decimal はすべて (14,2) (ConfigureConventions)"
+        ],
+        [
+         "列挙型",
+         "整数で保存する (5.12 節の値)"
+        ],
+        [
+         "登録の復旧",
+         "LocalDB のインスタンスが作り直され DB 登録だけが消えた場合、既存の .mdf/.ldf を再アタッチする (EnsureAttachedAsync)"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "テーブル一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "テーブル",
+         "論理名",
+         "エンティティ",
+         "区分",
+         "列数"
+        ],
+        "widths": [
+         "40mm",
+         "44mm",
+         "38mm",
+         "44mm",
+         "14mm"
+        ],
+        "rows": [
+         [
+          "Locations",
+          "拠点",
+          "Location",
+          "組織・人・受入ポスト",
+          "7"
+         ],
+         [
+          "Departments",
+          "部署",
+          "Department",
+          "組織・人・受入ポスト",
+          "8"
+         ],
+         [
+          "Employees",
+          "社員マスタ",
+          "Employee",
+          "組織・人・受入ポスト",
+          "15"
+         ],
+         [
+          "Accounts",
+          "アカウント",
+          "Account",
+          "組織・人・受入ポスト",
+          "19"
+         ],
+         [
+          "Posts",
+          "受入ポスト",
+          "AcceptancePost",
+          "組織・人・受入ポスト",
+          "14"
+         ],
+         [
+          "Applications",
+          "再雇用申請",
+          "ReemployApplication",
+          "申請・項目・汎用ページ",
+          "19"
+         ],
+         [
+          "Fields",
+          "項目定義",
+          "FieldDefinition",
+          "申請・項目・汎用ページ",
+          "24"
+         ],
+         [
+          "FieldAccountSettings",
+          "項目×アカウントの個別権限",
+          "FieldAccountSetting",
+          "申請・項目・汎用ページ",
+          "7"
+         ],
+         [
+          "GenericPages",
+          "汎用ページ (確認事項)",
+          "GenericPage",
+          "申請・項目・汎用ページ",
+          "8"
+         ],
+         [
+          "PageAccountSettings",
+          "汎用ページ×アカウントの表示設定",
+          "PageAccountSetting",
+          "申請・項目・汎用ページ",
+          "4"
+         ],
+         [
+          "FieldValues",
+          "項目の入力値",
+          "FieldValue",
+          "申請・項目・汎用ページ",
+          "6"
+         ],
+         [
+          "DeptReviews",
+          "受入部署の審査",
+          "DeptReview",
+          "審査・勤務条件・法令チェック",
+          "17"
+         ],
+         [
+          "Conditions",
+          "勤務条件 (版管理)",
+          "ConditionSet",
+          "審査・勤務条件・法令チェック",
+          "49"
+         ],
+         [
+          "WageItems",
+          "賃金項目の比較",
+          "WageItem",
+          "審査・勤務条件・法令チェック",
+          "8"
+         ],
+         [
+          "Explanations",
+          "説明・交渉の記録",
+          "ExplanationRecord",
+          "審査・勤務条件・法令チェック",
+          "10"
+         ],
+         [
+          "ComplianceChecks",
+          "法令・規程チェック結果",
+          "ComplianceCheck",
+          "審査・勤務条件・法令チェック",
+          "15"
+         ],
+         [
+          "Memoranda",
+          "覚書",
+          "Memorandum",
+          "覚書・書類・再交渉",
+          "14"
+         ],
+         [
+          "MemorandumClauses",
+          "覚書の条項",
+          "MemorandumClause",
+          "覚書・書類・再交渉",
+          "7"
+         ],
+         [
+          "Documents",
+          "発行書類",
+          "IssuedDocument",
+          "覚書・書類・再交渉",
+          "15"
+         ],
+         [
+          "Renegotiations",
+          "再交渉",
+          "Renegotiation",
+          "覚書・書類・再交渉",
+          "12"
+         ],
+         [
+          "Deadlines",
+          "期限",
+          "Deadline",
+          "期限",
+          "12"
+         ],
+         [
+          "DeadlineRules",
+          "期限ルール",
+          "DeadlineRule",
+          "期限",
+          "8"
+         ],
+         [
+          "Holidays",
+          "会社休日",
+          "CompanyHoliday",
+          "期限",
+          "3"
+         ],
+         [
+          "StatusHistories",
+          "状態履歴",
+          "StatusHistory",
+          "記録・チャット",
+          "7"
+         ],
+         [
+          "AuditLogs",
+          "監査ログ",
+          "AuditLog",
+          "記録・チャット",
+          "12"
+         ],
+         [
+          "ChatThreads",
+          "チャットのスレッド",
+          "ChatThread",
+          "記録・チャット",
+          "6"
+         ],
+         [
+          "ChatParticipants",
+          "チャットの参加者",
+          "ChatParticipant",
+          "記録・チャット",
+          "5"
+         ],
+         [
+          "ChatMessages",
+          "チャットのメッセージ",
+          "ChatMessage",
+          "記録・チャット",
+          "7"
+         ],
+         [
+          "Notifications",
+          "画面内通知",
+          "Notification",
+          "通知・自動化・連携",
+          "7"
+         ],
+         [
+          "MailTemplates",
+          "メール既定文",
+          "MailTemplate",
+          "通知・自動化・連携",
+          "8"
+         ],
+         [
+          "MailLogs",
+          "メール送信記録",
+          "MailLog",
+          "通知・自動化・連携",
+          "12"
+         ],
+         [
+          "AutomationRules",
+          "自動催促ルール",
+          "AutomationRule",
+          "通知・自動化・連携",
+          "12"
+         ],
+         [
+          "WebhookEndpoints",
+          "Webhook 宛先",
+          "WebhookEndpoint",
+          "通知・自動化・連携",
+          "6"
+         ],
+         [
+          "WebhookDeliveries",
+          "Webhook 配信",
+          "WebhookDelivery",
+          "通知・自動化・連携",
+          "11"
+         ],
+         [
+          "ApiKeys",
+          "API キー",
+          "ApiKey",
+          "通知・自動化・連携",
+          "7"
+         ],
+         [
+          "IntegrationRuns",
+          "連携処理の実行記録",
+          "IntegrationRun",
+          "通知・自動化・連携",
+          "7"
+         ],
+         [
+          "MinimumWages",
+          "地域別最低賃金",
+          "MinimumWage",
+          "設定・マスタ・マッチング",
+          "5"
+         ],
+         [
+          "Settings",
+          "規程・制度値の設定",
+          "Setting",
+          "設定・マスタ・マッチング",
+          "4"
+         ],
+         [
+          "Counters",
+          "採番カウンター",
+          "Counter",
+          "設定・マスタ・マッチング",
+          "2"
+         ],
+         [
+          "ConsiderationRequests",
+          "受入の検討依頼",
+          "ConsiderationRequest",
+          "設定・マスタ・マッチング",
+          "11"
+         ],
+         [
+          "DeptInterests",
+          "受入部署の受入意向",
+          "DeptInterest",
+          "設定・マスタ・マッチング",
+          "7"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "合計 41 テーブル・437 列 (EF Core のモデルスナップショット AppDbContextModelSnapshot.cs から抽出)。"
+      }
+     ]
+    },
+    {
+     "title": "テーブル定義: 組織・人・受入ポスト",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "Locations (拠点) — エンティティ Location"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Code",
+          "NVARCHAR(20)",
+          "不可",
+          "UQ",
+          "コード"
+         ],
+         [
+          "Country",
+          "NVARCHAR(2)",
+          "不可",
+          "",
+          "国コード"
+         ],
+         [
+          "IsOverseas",
+          "BIT",
+          "不可",
+          "",
+          "海外拠点か"
+         ],
+         [
+          "Name",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Prefecture",
+          "NVARCHAR(10)",
+          "可",
+          "",
+          "国内拠点の都道府県名（最低賃金の判定に使う）。海外拠点は null。"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Departments (部署) — エンティティ Department"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Code",
+          "NVARCHAR(20)",
+          "不可",
+          "UQ",
+          "コード"
+         ],
+         [
+          "IsAccepting",
+          "BIT",
+          "不可",
+          "",
+          "再雇用者の受入部署として選択できるか。"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "LocationId",
+          "INT",
+          "可",
+          "FK→Locations (NO ACTION) / IX",
+          "拠点"
+         ],
+         [
+          "Name",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "ParentId",
+          "INT",
+          "可",
+          "FK→Departments (NO ACTION) / IX",
+          "親部署"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Employees (社員マスタ) — エンティティ Employee"
+      },
+      {
+       "p": "人事システム（HRIS）から取り込む社員マスタ。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "BirthDate",
+          "DATE",
+          "不可",
+          "",
+          "生年月日"
+         ],
+         [
+          "DepartmentId",
+          "INT",
+          "可",
+          "FK→Departments (NO ACTION) / IX",
+          "部署"
+         ],
+         [
+          "Email",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "メールアドレス"
+         ],
+         [
+          "EmployeeNo",
+          "NVARCHAR(20)",
+          "不可",
+          "UQ",
+          "社員番号"
+         ],
+         [
+          "HireDate",
+          "DATE",
+          "不可",
+          "",
+          "入社日"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "JobGrade",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "等級"
+         ],
+         [
+          "JobTitle",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "役職"
+         ],
+         [
+          "Kana",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "カナ氏名"
+         ],
+         [
+          "LocationId",
+          "INT",
+          "可",
+          "FK→Locations (NO ACTION) / IX",
+          "拠点"
+         ],
+         [
+          "MonthlySalary",
+          "DECIMAL(14,2)",
+          "不可",
+          "",
+          "定年到達前の月額賃金（基本給＋固定手当）。待遇差・給付見込みの比較に使う。"
+         ],
+         [
+          "Name",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "RetirementDate",
+          "DATE",
+          "不可",
+          "",
+          "定年退職日（規程に従い取込時に算出して保存）。"
+         ],
+         [
+          "UpdatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "更新日時"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Accounts (アカウント) — エンティティ Account"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "DepartmentId",
+          "INT",
+          "可",
+          "FK→Departments (NO ACTION) / IX",
+          "部署"
+         ],
+         [
+          "DisplayName",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "表示名"
+         ],
+         [
+          "Email",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "メールアドレス"
+         ],
+         [
+          "EmployeeId",
+          "INT",
+          "可",
+          "FK→Employees (NO ACTION) / IX",
+          "社員"
+         ],
+         [
+          "EntraLinkedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "Entra ID 紐付け日時"
+         ],
+         [
+          "EntraObjectId",
+          "NVARCHAR(64)",
+          "可",
+          "UQ",
+          "Microsoft Entra ID のユーザーのオブジェクト ID（oid）。初回サインイン時にメールアドレスで照合して紐付ける。"
+         ],
+         [
+          "FailedLoginCount",
+          "INT",
+          "不可",
+          "",
+          "連続ログイン失敗回数"
+         ],
+         [
+          "InviteExpiresAt",
+          "DATETIME2",
+          "可",
+          "",
+          "招待リンクの有効期限"
+         ],
+         [
+          "InviteTokenHash",
+          "NVARCHAR(64)",
+          "可",
+          "",
+          "招待リンク（初回パスワード設定）のトークンの SHA-256。"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "IsDeptApprover",
+          "BIT",
+          "不可",
+          "",
+          "受入部署の承認者（部署長）か。"
+         ],
+         [
+          "LastLoginAt",
+          "DATETIME2",
+          "可",
+          "",
+          "最終ログイン日時"
+         ],
+         [
+          "LockedUntil",
+          "DATETIME2",
+          "可",
+          "",
+          "ロック解除日時"
+         ],
+         [
+          "LoginId",
+          "NVARCHAR(60)",
+          "不可",
+          "UQ",
+          "ログイン ID（応募者は社員番号、職員はメールアドレスの @ 前など）。"
+         ],
+         [
+          "MustChangePassword",
+          "BIT",
+          "不可",
+          "",
+          "次回パスワード変更が必要か"
+         ],
+         [
+          "PasswordHash",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "パスワードハッシュ (PBKDF2-SHA256)"
+         ],
+         [
+          "Role",
+          "INT",
+          "不可",
+          "",
+          "役割 (列挙 AccountRole)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Posts (受入ポスト) — エンティティ AcceptancePost"
+      },
+      {
+       "p": "受入部署が登録する受入ポスト（社内公募型の募集枠）。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "DaysPerWeek",
+          "INT",
+          "不可",
+          "",
+          "週所定労働日数"
+         ],
+         [
+          "DepartmentId",
+          "INT",
+          "不可",
+          "FK→Departments (CASCADE) / IX",
+          "部署"
+         ],
+         [
+          "Description",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "説明"
+         ],
+         [
+          "Headcount",
+          "INT",
+          "不可",
+          "",
+          "募集人数"
+         ],
+         [
+          "IsOpen",
+          "BIT",
+          "不可",
+          "",
+          "募集中か"
+         ],
+         [
+          "LocationId",
+          "INT",
+          "可",
+          "FK→Locations (NO ACTION) / IX",
+          "拠点"
+         ],
+         [
+          "RequiredSkills",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "求める経験・スキル"
+         ],
+         [
+          "Title",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "題名"
+         ],
+         [
+          "WageMax",
+          "DECIMAL(14,2)",
+          "不可",
+          "",
+          "賃金の上限"
+         ],
+         [
+          "WageMin",
+          "DECIMAL(14,2)",
+          "不可",
+          "",
+          "賃金の下限"
+         ],
+         [
+          "WageType",
+          "INT",
+          "不可",
+          "",
+          "賃金形態 (月給/時給/日給) (列挙 WageType)"
+         ],
+         [
+          "WorkStyle",
+          "INT",
+          "不可",
+          "",
+          "勤務形態 (列挙 WorkStyle)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "テーブル定義: 申請・項目・汎用ページ",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "Applications (再雇用申請) — エンティティ ReemployApplication"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicantAccountId",
+          "INT",
+          "不可",
+          "FK→Accounts (NO ACTION) / IX",
+          "応募者のアカウント"
+         ],
+         [
+          "ApplicationNo",
+          "NVARCHAR(20)",
+          "不可",
+          "UQ",
+          "申請番号 (RE-年-連番5桁)"
+         ],
+         [
+          "AssignedDepartmentId",
+          "INT",
+          "可",
+          "FK→Departments (NO ACTION) / IX",
+          "現在審査している受入部署。"
+         ],
+         [
+          "ClosedReason",
+          "NVARCHAR(500)",
+          "可",
+          "",
+          "見送り・取下げの理由"
+         ],
+         [
+          "CompletedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "完了日時"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "ElectronicDeliveryConsent",
+          "BIT",
+          "不可",
+          "",
+          "書類の電子交付を希望するか"
+         ],
+         [
+          "ElectronicDeliveryConsentAt",
+          "DATETIME2",
+          "可",
+          "",
+          "電子交付の希望日時"
+         ],
+         [
+          "EmployeeId",
+          "INT",
+          "不可",
+          "FK→Employees (NO ACTION) / IX",
+          "社員"
+         ],
+         [
+          "FirstPostId",
+          "INT",
+          "可",
+          "FK→Posts (NO ACTION) / IX",
+          "第 1 希望の受入ポスト"
+         ],
+         [
+          "HrOwnerId",
+          "INT",
+          "可",
+          "FK→Accounts (NO ACTION) / IX",
+          "人事の担当者。"
+         ],
+         [
+          "PlannedStartDate",
+          "DATE",
+          "不可",
+          "",
+          "再雇用の開始予定日（定年退職日の翌日）。"
+         ],
+         [
+          "PreviousStatus",
+          "INT",
+          "可",
+          "",
+          "直前の状態（再交渉や差戻しから戻る先の判断用）。 (列挙 AppStatus)"
+         ],
+         [
+          "RetirementDate",
+          "DATE",
+          "不可",
+          "",
+          "定年退職日"
+         ],
+         [
+          "SecondPostId",
+          "INT",
+          "可",
+          "FK→Posts (NO ACTION) / IX",
+          "第 2 希望の受入ポスト"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "IX",
+          "状態 (列挙 AppStatus)"
+         ],
+         [
+          "SubmittedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "提出日時"
+         ],
+         [
+          "UpdatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "更新日時"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Fields (項目定義) — エンティティ FieldDefinition"
+      },
+      {
+       "p": "申請ページ・汎用ページの項目定義。必須・選択肢・入力制約・既定の権限を持つ。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AllowOtherText",
+          "BIT",
+          "不可",
+          "",
+          "選択肢で「その他」を選んだときに自由記述を併記させるか。"
+         ],
+         [
+          "DefaultApplicant",
+          "INT",
+          "不可",
+          "",
+          "応募者の既定権限 (列挙 FieldAccess)"
+         ],
+         [
+          "DefaultDept",
+          "INT",
+          "不可",
+          "",
+          "受入部署の既定権限 (列挙 FieldAccess)"
+         ],
+         [
+          "DefaultHr",
+          "INT",
+          "不可",
+          "",
+          "人事の既定権限 (列挙 FieldAccess)"
+         ],
+         [
+          "GenericPageId",
+          "INT",
+          "可",
+          "FK→GenericPages (NO ACTION) / IX",
+          "汎用ページ"
+         ],
+         [
+          "HelpText",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "入力の説明"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "IsSensitive",
+          "BIT",
+          "不可",
+          "",
+          "要配慮個人情報など（閲覧を監査ログに残す）。"
+         ],
+         [
+          "Key",
+          "NVARCHAR(60)",
+          "不可",
+          "UQ",
+          "キー"
+         ],
+         [
+          "Label",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "項目名"
+         ],
+         [
+          "MaxLength",
+          "INT",
+          "可",
+          "",
+          "最大文字数"
+         ],
+         [
+          "MaxValue",
+          "DECIMAL(14,2)",
+          "可",
+          "",
+          "最大値"
+         ],
+         [
+          "MinLength",
+          "INT",
+          "可",
+          "",
+          "最小文字数"
+         ],
+         [
+          "MinValue",
+          "DECIMAL(14,2)",
+          "可",
+          "",
+          "最小値"
+         ],
+         [
+          "Options",
+          "NVARCHAR(4000)",
+          "不可",
+          "",
+          "選択肢（改行区切り）。"
+         ],
+         [
+          "Page",
+          "INT",
+          "不可",
+          "",
+          "載るページ (申請/汎用) (列挙 FormPage)"
+         ],
+         [
+          "Pattern",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "入力形式 (正規表現)"
+         ],
+         [
+          "PatternMessage",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "形式違反時のメッセージ"
+         ],
+         [
+          "Placeholder",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "入力例"
+         ],
+         [
+          "Required",
+          "BIT",
+          "不可",
+          "",
+          "必須"
+         ],
+         [
+          "Section",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "申請ページのステップ（区分）名。"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ],
+         [
+          "Type",
+          "INT",
+          "不可",
+          "",
+          "入力形式 (列挙 FieldType)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "FieldAccountSettings (項目×アカウントの個別権限) — エンティティ FieldAccountSetting"
+      },
+      {
+       "p": "項目×アカウントの個別設定（役割の既定を上書きする）。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Access",
+          "INT",
+          "不可",
+          "",
+          "アクセスレベル (列挙 FieldAccess)"
+         ],
+         [
+          "AccountId",
+          "INT",
+          "不可",
+          "FK→Accounts (CASCADE) / IX / UQ(FieldDefinitionId,AccountId)",
+          "アカウント"
+         ],
+         [
+          "CanExport",
+          "BIT",
+          "不可",
+          "",
+          "CSV 出力・データ連携に含めてよいか。"
+         ],
+         [
+          "CanViewHistory",
+          "BIT",
+          "不可",
+          "",
+          "この項目の変更履歴を閲覧できるか。"
+         ],
+         [
+          "FieldDefinitionId",
+          "INT",
+          "不可",
+          "FK→Fields (CASCADE) / UQ(FieldDefinitionId,AccountId)",
+          "項目定義"
+         ],
+         [
+          "Note",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "備考"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "GenericPages (汎用ページ (確認事項)) — エンティティ GenericPage"
+      },
+      {
+       "p": "確認事項の汎用ページ（例: 健康状態の確認、通勤経路、年金・給付の意向）。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Code",
+          "NVARCHAR(40)",
+          "不可",
+          "UQ",
+          "コード"
+         ],
+         [
+          "Description",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "説明"
+         ],
+         [
+          "FillerRole",
+          "INT",
+          "不可",
+          "",
+          "入力する役割（応募者 / 受入部署 / 人事）。 (列挙 AccountRole)"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "ShowFromStatus",
+          "INT",
+          "不可",
+          "",
+          "この状態以降に表示する。 (列挙 AppStatus)"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ],
+         [
+          "Title",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "題名"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "PageAccountSettings (汎用ページ×アカウントの表示設定) — エンティティ PageAccountSetting"
+      },
+      {
+       "p": "汎用ページ×アカウントの表示設定。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AccountId",
+          "INT",
+          "不可",
+          "FK→Accounts (CASCADE) / IX / UQ(GenericPageId,AccountId)",
+          "アカウント"
+         ],
+         [
+          "GenericPageId",
+          "INT",
+          "不可",
+          "FK→GenericPages (CASCADE) / UQ(GenericPageId,AccountId)",
+          "汎用ページ"
+         ],
+         [
+          "Visible",
+          "BIT",
+          "不可",
+          "",
+          "表示するか"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "FieldValues (項目の入力値) — エンティティ FieldValue"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (CASCADE) / UQ(ApplicationId,FieldDefinitionId)",
+          "申請"
+         ],
+         [
+          "FieldDefinitionId",
+          "INT",
+          "不可",
+          "FK→Fields (NO ACTION) / IX / UQ(ApplicationId,FieldDefinitionId)",
+          "項目定義"
+         ],
+         [
+          "UpdatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "更新日時"
+         ],
+         [
+          "UpdatedById",
+          "INT",
+          "可",
+          "",
+          "更新者"
+         ],
+         [
+          "Value",
+          "NVARCHAR(MAX)",
+          "不可",
+          "",
+          "値"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "テーブル定義: 審査・勤務条件・法令チェック",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "DeptReviews (受入部署の審査) — エンティティ DeptReview"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (CASCADE) / IX",
+          "申請"
+         ],
+         [
+          "ApprovedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "部署長の承認日時"
+         ],
+         [
+          "ApproverComment",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "部署長のコメント"
+         ],
+         [
+          "ApproverId",
+          "INT",
+          "可",
+          "FK→Accounts (NO ACTION) / IX",
+          "承認した部署長"
+         ],
+         [
+          "Comment",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "所見・コメント"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "Decision",
+          "INT",
+          "可",
+          "",
+          "受入可否 (受入可/条件付き/受入不可) (列挙 ReviewDecision)"
+         ],
+         [
+          "DeclineReason",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "見送りとする場合の理由（就業規則の解雇・退職事由への該当を記録）。"
+         ],
+         [
+          "DepartmentId",
+          "INT",
+          "不可",
+          "FK→Departments (NO ACTION) / IX",
+          "部署"
+         ],
+         [
+          "ReviewerId",
+          "INT",
+          "可",
+          "FK→Accounts (NO ACTION) / IX",
+          "審査者"
+         ],
+         [
+          "Round",
+          "INT",
+          "不可",
+          "",
+          "回次"
+         ],
+         [
+          "ScoreFit",
+          "INT",
+          "可",
+          "",
+          "評価点: 適合"
+         ],
+         [
+          "ScoreMotivation",
+          "INT",
+          "可",
+          "",
+          "評価点: 意欲"
+         ],
+         [
+          "ScoreSkill",
+          "INT",
+          "可",
+          "",
+          "評価点: 専門性"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "",
+          "状態 (列挙 ReviewStatus)"
+         ],
+         [
+          "SubmittedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "提出日時"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Conditions (勤務条件 (版管理)) — エンティティ ConditionSet"
+      },
+      {
+       "p": "勤務条件（版管理）。合意後の変更は必ず新しい版を作り、旧版は Superseded として残す。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AgreedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "合意日時"
+         ],
+         [
+          "Allowances",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "手当"
+         ],
+         [
+          "AnnualLeaveContinued",
+          "BIT",
+          "不可",
+          "",
+          "年次有給休暇の勤続年数を定年前から通算するか。"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (CASCADE) / UQ(ApplicationId,Version)",
+          "申請"
+         ],
+         [
+          "BaseWage",
+          "DECIMAL(14,2)",
+          "不可",
+          "",
+          "基本賃金"
+         ],
+         [
+          "Bonus",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "賞与"
+         ],
+         [
+          "BreakMinutes",
+          "INT",
+          "不可",
+          "",
+          "休憩時間 (分)"
+         ],
+         [
+          "ChangeReason",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "版を作った理由"
+         ],
+         [
+          "ContractEnd",
+          "DATE",
+          "不可",
+          "",
+          "契約終了日"
+         ],
+         [
+          "ContractStart",
+          "DATE",
+          "不可",
+          "",
+          "契約開始日"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "CreatedById",
+          "INT",
+          "不可",
+          "",
+          "作成者"
+         ],
+         [
+          "DaysPerWeek",
+          "INT",
+          "不可",
+          "",
+          "週所定労働日数"
+         ],
+         [
+          "DepartmentId",
+          "INT",
+          "可",
+          "FK→Departments (NO ACTION) / IX",
+          "部署"
+         ],
+         [
+          "DutiesInitial",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "業務 (雇入れ直後)"
+         ],
+         [
+          "DutiesScope",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "業務 (変更の範囲)"
+         ],
+         [
+          "DutySameness",
+          "INT",
+          "不可",
+          "",
+          "職務内容の同一性 (列挙 DutySameness)"
+         ],
+         [
+          "EmploymentInsurance",
+          "BIT",
+          "不可",
+          "",
+          "雇用保険に加入するか"
+         ],
+         [
+          "EndTime",
+          "NVARCHAR(5)",
+          "不可",
+          "",
+          "終業時刻 (HH:mm)"
+         ],
+         [
+          "ExplanationRightNotified",
+          "BIT",
+          "不可",
+          "",
+          "待遇差の説明を求めることができる旨を明示したか（2026-10-01 施行）。"
+         ],
+         [
+          "FixedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "確定日時"
+         ],
+         [
+          "HasRenewalCap",
+          "BIT",
+          "不可",
+          "",
+          "更新上限があるか"
+         ],
+         [
+          "Holidays",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "休日"
+         ],
+         [
+          "LocationId",
+          "INT",
+          "可",
+          "FK→Locations (NO ACTION) / IX",
+          "拠点"
+         ],
+         [
+          "Origin",
+          "INT",
+          "不可",
+          "",
+          "作成元 (部署提案/人事作成/再交渉) (列挙 ConditionOrigin)"
+         ],
+         [
+          "OtherTerms",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "その他の条件"
+         ],
+         [
+          "Over65Measure",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "70 歳までの就業確保措置の種類（65 歳超に及ぶ場合）。"
+         ],
+         [
+          "Overtime",
+          "BIT",
+          "不可",
+          "",
+          "所定外労働の有無"
+         ],
+         [
+          "PayDay",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "締日・支払日"
+         ],
+         [
+          "PensionMonthly",
+          "DECIMAL(14,2)",
+          "可",
+          "",
+          "試算用: 老齢厚生年金の基本月額（本人申告）。"
+         ],
+         [
+          "Position",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "役職・職位"
+         ],
+         [
+          "Renewable",
+          "BIT",
+          "不可",
+          "",
+          "更新するか"
+         ],
+         [
+          "RenewalCapDetail",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "更新上限の内容"
+         ],
+         [
+          "RenewalCapExplanation",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "更新上限を新設・短縮した場合の事前説明（日時・方法）。"
+         ],
+         [
+          "RenewalCriteria",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "更新の判断基準"
+         ],
+         [
+          "RetirementAllowance",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "退職金"
+         ],
+         [
+          "SameDayReacquisition",
+          "BIT",
+          "不可",
+          "",
+          "社会保険の同日得喪を行うか"
+         ],
+         [
+          "SocialInsurance",
+          "INT",
+          "不可",
+          "",
+          "社会保険の加入区分 (列挙 SocialInsurance)"
+         ],
+         [
+          "SpecialMeasureApplied",
+          "BIT",
+          "不可",
+          "",
+          "第二種計画認定による無期転換特例を適用するか。"
+         ],
+         [
+          "StartTime",
+          "NVARCHAR(5)",
+          "不可",
+          "",
+          "始業時刻 (HH:mm)"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "",
+          "状態 (列挙 ConditionStatus)"
+         ],
+         [
+          "TreatmentDifferenceReason",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "待遇差の総合的な理由"
+         ],
+         [
+          "UpdatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "更新日時"
+         ],
+         [
+          "Version",
+          "INT",
+          "不可",
+          "UQ(ApplicationId,Version)",
+          "版"
+         ],
+         [
+          "WageType",
+          "INT",
+          "不可",
+          "",
+          "賃金形態 (月給/時給/日給) (列挙 WageType)"
+         ],
+         [
+          "WorkStyle",
+          "INT",
+          "不可",
+          "",
+          "勤務形態 (列挙 WorkStyle)"
+         ],
+         [
+          "WorkplaceInitial",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "就業場所 (雇入れ直後)"
+         ],
+         [
+          "WorkplaceScope",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "就業場所 (変更の範囲)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "WageItems (賃金項目の比較) — エンティティ WageItem"
+      },
+      {
+       "p": "賃金項目ごとの比較（定年前との比較・性質と目的・差の理由）。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AfterAmount",
+          "DECIMAL(14,2)",
+          "不可",
+          "",
+          "再雇用後の金額"
+         ],
+         [
+          "BeforeAmount",
+          "DECIMAL(14,2)",
+          "不可",
+          "",
+          "定年前の金額"
+         ],
+         [
+          "ConditionSetId",
+          "INT",
+          "不可",
+          "FK→Conditions (CASCADE) / IX",
+          "勤務条件 (版)"
+         ],
+         [
+          "DifferenceReason",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "差の理由"
+         ],
+         [
+          "Name",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Purpose",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "性質・目的"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Explanations (説明・交渉の記録) — エンティティ ExplanationRecord"
+      },
+      {
+       "p": "説明・交渉の記録（待遇差の説明、更新上限の説明、条件交渉の経緯など）。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "",
+          "申請"
+         ],
+         [
+          "ConditionSetId",
+          "INT",
+          "可",
+          "",
+          "勤務条件 (版)"
+         ],
+         [
+          "Content",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "内容"
+         ],
+         [
+          "HeldAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "実施日時"
+         ],
+         [
+          "Kind",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "種類"
+         ],
+         [
+          "Materials",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "使用した資料"
+         ],
+         [
+          "Method",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "方法"
+         ],
+         [
+          "RecordedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "記録日時"
+         ],
+         [
+          "RecordedById",
+          "INT",
+          "不可",
+          "FK→Accounts (NO ACTION) / IX",
+          "記録者"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "ComplianceChecks (法令・規程チェック結果) — エンティティ ComplianceCheck"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "IX(ApplicationId,Round)",
+          "申請"
+         ],
+         [
+          "AutoMessage",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "自動判定の説明文"
+         ],
+         [
+          "AutoResult",
+          "INT",
+          "不可",
+          "",
+          "自動判定結果 (列挙 CheckResult)"
+         ],
+         [
+          "Basis",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "根拠法令・規程"
+         ],
+         [
+          "Category",
+          "INT",
+          "不可",
+          "",
+          "区分 (列挙 CheckCategory)"
+         ],
+         [
+          "CheckedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "判断日時"
+         ],
+         [
+          "CheckedById",
+          "INT",
+          "可",
+          "",
+          "判断した人事担当者"
+         ],
+         [
+          "ConditionSetId",
+          "INT",
+          "不可",
+          "",
+          "勤務条件 (版)"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "FinalResult",
+          "INT",
+          "可",
+          "",
+          "人事担当者の最終判断（自動判定を確認・上書き）。 (列挙 CheckResult)"
+         ],
+         [
+          "ReviewerComment",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "人事担当者の判断コメント"
+         ],
+         [
+          "Round",
+          "INT",
+          "不可",
+          "IX(ApplicationId,Round)",
+          "回次"
+         ],
+         [
+          "RuleCode",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "チェック項目コード (L01〜L18・P01〜P05)"
+         ],
+         [
+          "Title",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "題名"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "テーブル定義: 覚書・書類・再交渉",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "Memoranda (覚書) — エンティティ Memorandum"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (CASCADE) / IX",
+          "申請"
+         ],
+         [
+          "ConditionSetId",
+          "INT",
+          "不可",
+          "FK→Conditions (NO ACTION) / IX",
+          "勤務条件 (版)"
+         ],
+         [
+          "ContentHash",
+          "NVARCHAR(64)",
+          "不可",
+          "",
+          "内容の SHA-256 (改ざん検知)"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "CreatedById",
+          "INT",
+          "不可",
+          "",
+          "作成者"
+         ],
+         [
+          "DisputeComment",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "相違の申出の内容"
+         ],
+         [
+          "Preface",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "前文"
+         ],
+         [
+          "RespondIp",
+          "NVARCHAR(60)",
+          "可",
+          "",
+          "本人回答時の IP"
+         ],
+         [
+          "RespondUserAgent",
+          "NVARCHAR(300)",
+          "可",
+          "",
+          "本人回答時の User-Agent"
+         ],
+         [
+          "RespondedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "回答日時"
+         ],
+         [
+          "Revision",
+          "INT",
+          "不可",
+          "",
+          "改訂番号"
+         ],
+         [
+          "SentAt",
+          "DATETIME2",
+          "可",
+          "",
+          "送信日時"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "",
+          "状態 (列挙 MemoStatus)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "MemorandumClauses (覚書の条項) — エンティティ MemorandumClause"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicantComment",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "本人のコメント"
+         ],
+         [
+          "Confirmed",
+          "BIT",
+          "可",
+          "",
+          "本人が確認したか"
+         ],
+         [
+          "Heading",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "条項の見出し"
+         ],
+         [
+          "MemorandumId",
+          "INT",
+          "不可",
+          "FK→Memoranda (CASCADE) / IX",
+          "覚書"
+         ],
+         [
+          "Order",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ],
+         [
+          "Text",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "本文"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Documents (発行書類) — エンティティ IssuedDocument"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (CASCADE) / IX",
+          "申請"
+         ],
+         [
+          "BlocksJson",
+          "NVARCHAR(MAX)",
+          "不可",
+          "",
+          "DOCX を作るための構造化本文（JSON）。"
+         ],
+         [
+          "ConditionSetId",
+          "INT",
+          "不可",
+          "",
+          "勤務条件 (版)"
+         ],
+         [
+          "ContentHash",
+          "NVARCHAR(64)",
+          "不可",
+          "",
+          "内容の SHA-256 (改ざん検知)"
+         ],
+         [
+          "DocNo",
+          "NVARCHAR(30)",
+          "不可",
+          "UQ",
+          "書類番号 (種類記号-年月-連番)"
+         ],
+         [
+          "DocType",
+          "INT",
+          "不可",
+          "",
+          "書類の種類 (列挙 DocType)"
+         ],
+         [
+          "Html",
+          "NVARCHAR(MAX)",
+          "不可",
+          "",
+          "書類の HTML"
+         ],
+         [
+          "IssuedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "発行日時"
+         ],
+         [
+          "IssuedById",
+          "INT",
+          "不可",
+          "",
+          "発行者"
+         ],
+         [
+          "ReceivedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "受領日時"
+         ],
+         [
+          "RetentionUntil",
+          "DATE",
+          "不可",
+          "",
+          "保存期限"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "",
+          "状態 (列挙 DocStatus)"
+         ],
+         [
+          "SupersededById",
+          "INT",
+          "可",
+          "",
+          "置き換えた後継"
+         ],
+         [
+          "Title",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "題名"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Renegotiations (再交渉) — エンティティ Renegotiation"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (CASCADE) / IX",
+          "申請"
+         ],
+         [
+          "Category",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "区分"
+         ],
+         [
+          "ClosedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "終了日時"
+         ],
+         [
+          "FromVersion",
+          "INT",
+          "不可",
+          "",
+          "変更前の版"
+         ],
+         [
+          "OpenedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "開始日時"
+         ],
+         [
+          "Outcome",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "結果"
+         ],
+         [
+          "Reason",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "理由"
+         ],
+         [
+          "RequestedById",
+          "INT",
+          "不可",
+          "FK→Accounts (NO ACTION) / IX",
+          "申出・依頼者"
+         ],
+         [
+          "ReturnStatus",
+          "INT",
+          "不可",
+          "",
+          "再交渉終了後に戻る状態 (列挙 AppStatus)"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "",
+          "状態 (列挙 RenegotiationStatus)"
+         ],
+         [
+          "ToVersion",
+          "INT",
+          "可",
+          "",
+          "変更後の版"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "テーブル定義: 期限",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "Deadlines (期限) — エンティティ Deadline"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (CASCADE) / UQ(ApplicationId,Stage)",
+          "申請"
+         ],
+         [
+          "AutoSet",
+          "BIT",
+          "不可",
+          "",
+          "自動設定された期限か"
+         ],
+         [
+          "ChangeReason",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "版を作った理由"
+         ],
+         [
+          "ChangedById",
+          "INT",
+          "可",
+          "",
+          "変更者"
+         ],
+         [
+          "CompletedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "完了日時"
+         ],
+         [
+          "Compressed",
+          "BIT",
+          "不可",
+          "",
+          "定年日までの日程に収まらず圧縮した場合 true。"
+         ],
+         [
+          "DueDate",
+          "DATE",
+          "不可",
+          "",
+          "期限"
+         ],
+         [
+          "LastRemindedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "最後に催促した日時"
+         ],
+         [
+          "OriginalDueDate",
+          "DATE",
+          "不可",
+          "",
+          "当初の期限"
+         ],
+         [
+          "RemindCount",
+          "INT",
+          "不可",
+          "",
+          "催促回数"
+         ],
+         [
+          "Stage",
+          "INT",
+          "不可",
+          "UQ(ApplicationId,Stage)",
+          "工程 (列挙 DeadlineStage)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "DeadlineRules (期限ルール) — エンティティ DeadlineRule"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Base",
+          "INT",
+          "不可",
+          "",
+          "期限の基準 (受付日/前工程/定年退職日) (列挙 DeadlineBase)"
+         ],
+         [
+          "BusinessDays",
+          "BIT",
+          "不可",
+          "",
+          "営業日で数えるか"
+         ],
+         [
+          "Days",
+          "INT",
+          "不可",
+          "",
+          "基準日からの日数（RetirementDate 基準は負数で「定年日の N 日前」）。"
+         ],
+         [
+          "Name",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Responsible",
+          "INT",
+          "不可",
+          "",
+          "担当 (送り先の種類) (列挙 RecipientKind)"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ],
+         [
+          "Stage",
+          "INT",
+          "不可",
+          "",
+          "工程 (列挙 DeadlineStage)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Holidays (会社休日) — エンティティ CompanyHoliday"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Date",
+          "DATE",
+          "不可",
+          "UQ",
+          "日付"
+         ],
+         [
+          "Name",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "名称"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "テーブル定義: 記録・チャット",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "StatusHistories (状態履歴) — エンティティ StatusHistory"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ActorId",
+          "INT",
+          "可",
+          "FK→Accounts (NO ACTION) / IX",
+          "操作者のアカウント"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "",
+          "申請"
+         ],
+         [
+          "At",
+          "DATETIME2",
+          "不可",
+          "",
+          "日時"
+         ],
+         [
+          "Comment",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "所見・コメント"
+         ],
+         [
+          "FromStatus",
+          "INT",
+          "可",
+          "",
+          "変更前の状態 (列挙 AppStatus)"
+         ],
+         [
+          "ToStatus",
+          "INT",
+          "不可",
+          "",
+          "変更後の状態 (列挙 AppStatus)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "AuditLogs (監査ログ) — エンティティ AuditLog"
+      },
+      {
+       "p": "変更履歴（監査ログ）。直前の行のハッシュを含めて連鎖させ、改ざんを検出できるようにする。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "BIGINT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Action",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "操作 (CREATE/UPDATE/DELETE・閲覧など)"
+         ],
+         [
+          "ActorId",
+          "INT",
+          "可",
+          "",
+          "操作者のアカウント"
+         ],
+         [
+          "ActorName",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "操作者名"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "可",
+          "IX",
+          "申請"
+         ],
+         [
+          "At",
+          "DATETIME2",
+          "不可",
+          "IX",
+          "日時"
+         ],
+         [
+          "Changes",
+          "NVARCHAR(MAX)",
+          "不可",
+          "",
+          "変更内容 (JSON。秘密の列は値を残さない)"
+         ],
+         [
+          "Entity",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "対象エンティティ名"
+         ],
+         [
+          "EntityKey",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "対象の主キー"
+         ],
+         [
+          "Hash",
+          "NVARCHAR(64)",
+          "不可",
+          "",
+          "この行のハッシュ (SHA-256)"
+         ],
+         [
+          "Ip",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "IP アドレス"
+         ],
+         [
+          "PrevHash",
+          "NVARCHAR(64)",
+          "不可",
+          "",
+          "直前の行のハッシュ"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "ChatThreads (チャットのスレッド) — エンティティ ChatThread"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (NO ACTION) / IX",
+          "申請"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "CreatedById",
+          "INT",
+          "不可",
+          "",
+          "作成者"
+         ],
+         [
+          "IsClosed",
+          "BIT",
+          "不可",
+          "",
+          "終了したか"
+         ],
+         [
+          "Title",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "題名"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "ChatParticipants (チャットの参加者) — エンティティ ChatParticipant"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AccountId",
+          "INT",
+          "不可",
+          "FK→Accounts (NO ACTION) / IX / UQ(ThreadId,AccountId)",
+          "アカウント"
+         ],
+         [
+          "AddedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "参加日時"
+         ],
+         [
+          "LastReadMessageId",
+          "INT",
+          "不可",
+          "",
+          "最後に読んだメッセージ"
+         ],
+         [
+          "ThreadId",
+          "INT",
+          "不可",
+          "FK→ChatThreads (CASCADE) / UQ(ThreadId,AccountId)",
+          "スレッド"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "ChatMessages (チャットのメッセージ) — エンティティ ChatMessage"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AttachmentName",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "添付ファイル名"
+         ],
+         [
+          "AttachmentType",
+          "NVARCHAR(100)",
+          "可",
+          "",
+          "添付の Content-Type"
+         ],
+         [
+          "Body",
+          "NVARCHAR(4000)",
+          "不可",
+          "",
+          "本文"
+         ],
+         [
+          "SenderId",
+          "INT",
+          "不可",
+          "FK→Accounts (NO ACTION) / IX",
+          "送信者"
+         ],
+         [
+          "SentAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "送信日時"
+         ],
+         [
+          "ThreadId",
+          "INT",
+          "不可",
+          "IX",
+          "スレッド"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "テーブル定義: 通知・自動化・連携",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "Notifications (画面内通知) — エンティティ Notification"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AccountId",
+          "INT",
+          "不可",
+          "IX(AccountId,ReadAt)",
+          "アカウント"
+         ],
+         [
+          "Body",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "本文"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "Link",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "画面へのリンク"
+         ],
+         [
+          "ReadAt",
+          "DATETIME2",
+          "可",
+          "IX(AccountId,ReadAt)",
+          "既読日時"
+         ],
+         [
+          "Title",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "題名"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "MailTemplates (メール既定文) — エンティティ MailTemplate"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Body",
+          "NVARCHAR(4000)",
+          "不可",
+          "",
+          "本文"
+         ],
+         [
+          "Code",
+          "NVARCHAR(40)",
+          "不可",
+          "UQ",
+          "コード"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "Name",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Purpose",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "性質・目的"
+         ],
+         [
+          "Subject",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "件名"
+         ],
+         [
+          "UpdatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "更新日時"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "MailLogs (メール送信記録) — エンティティ MailLog"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AccountId",
+          "INT",
+          "可",
+          "",
+          "アカウント"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "可",
+          "",
+          "申請"
+         ],
+         [
+          "Body",
+          "NVARCHAR(MAX)",
+          "不可",
+          "",
+          "本文"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "Error",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "エラー内容"
+         ],
+         [
+          "SentAt",
+          "DATETIME2",
+          "可",
+          "",
+          "送信日時"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "",
+          "状態 (列挙 MailStatus)"
+         ],
+         [
+          "Subject",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "件名"
+         ],
+         [
+          "TemplateCode",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "メール既定文のコード"
+         ],
+         [
+          "To",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "宛先"
+         ],
+         [
+          "Trigger",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "送信のきっかけ"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "AutomationRules (自動催促ルール) — エンティティ AutomationRule"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Days",
+          "INT",
+          "不可",
+          "",
+          "期限の何日前から催促するか（OverdueEscalation は超過後の日数）。"
+         ],
+         [
+          "IntervalDays",
+          "INT",
+          "不可",
+          "",
+          "同じ相手に再送するまでの間隔（日）。"
+         ],
+         [
+          "IsEnabled",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "Kind",
+          "INT",
+          "不可",
+          "",
+          "種類 (列挙 AutomationKind)"
+         ],
+         [
+          "LastRunAt",
+          "DATETIME2",
+          "可",
+          "",
+          "最後に実行した日時"
+         ],
+         [
+          "Name",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "OnStatus",
+          "INT",
+          "可",
+          "",
+          "StatusNotify の対象状態。 (列挙 AppStatus)"
+         ],
+         [
+          "Recipient",
+          "INT",
+          "不可",
+          "",
+          "送り先の種類 (列挙 RecipientKind)"
+         ],
+         [
+          "SortOrder",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ],
+         [
+          "Stage",
+          "INT",
+          "可",
+          "",
+          "工程 (列挙 DeadlineStage)"
+         ],
+         [
+          "TemplateCode",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "メール既定文のコード"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "WebhookEndpoints (Webhook 宛先) — エンティティ WebhookEndpoint"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Events",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "購読するイベント（カンマ区切り、* で全件）。"
+         ],
+         [
+          "IsEnabled",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "Name",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Secret",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "署名用シークレット"
+         ],
+         [
+          "Url",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "送信先 URL"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "WebhookDeliveries (Webhook 配信) — エンティティ WebhookDelivery"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "BIGINT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Attempts",
+          "INT",
+          "不可",
+          "",
+          "送信試行回数"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "DeliveredAt",
+          "DATETIME2",
+          "可",
+          "",
+          "配信成功日時"
+         ],
+         [
+          "EndpointId",
+          "INT",
+          "不可",
+          "FK→WebhookEndpoints (CASCADE) / IX",
+          "Webhook 宛先"
+         ],
+         [
+          "Error",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "エラー内容"
+         ],
+         [
+          "Event",
+          "NVARCHAR(60)",
+          "不可",
+          "",
+          "イベント名"
+         ],
+         [
+          "NextAttemptAt",
+          "DATETIME2",
+          "可",
+          "",
+          "次の送信予定日時"
+         ],
+         [
+          "Payload",
+          "NVARCHAR(MAX)",
+          "不可",
+          "",
+          "送信する JSON"
+         ],
+         [
+          "ResponseCode",
+          "INT",
+          "可",
+          "",
+          "HTTP 応答コード"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "",
+          "状態 (列挙 MailStatus)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "ApiKeys (API キー) — エンティティ ApiKey"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "",
+          "有効"
+         ],
+         [
+          "KeyHash",
+          "NVARCHAR(64)",
+          "不可",
+          "",
+          "API キーの SHA-256"
+         ],
+         [
+          "LastUsedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "最終使用日時"
+         ],
+         [
+          "Name",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Prefix",
+          "NVARCHAR(12)",
+          "不可",
+          "UQ",
+          "API キーの先頭 8 文字"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "IntegrationRuns (連携処理の実行記録) — エンティティ IntegrationRun"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "At",
+          "DATETIME2",
+          "不可",
+          "",
+          "日時"
+         ],
+         [
+          "ById",
+          "INT",
+          "可",
+          "",
+          "記録者"
+         ],
+         [
+          "Errors",
+          "INT",
+          "不可",
+          "",
+          "エラー件数"
+         ],
+         [
+          "Kind",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "種類"
+         ],
+         [
+          "Rows",
+          "INT",
+          "不可",
+          "",
+          "処理行数"
+         ],
+         [
+          "Summary",
+          "NVARCHAR(4000)",
+          "不可",
+          "",
+          "結果の要約"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "テーブル定義: 設定・マスタ・マッチング",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "MinimumWages (地域別最低賃金) — エンティティ MinimumWage"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "Amount",
+          "INT",
+          "不可",
+          "",
+          "金額 (時間額)"
+         ],
+         [
+          "EffectiveFrom",
+          "DATE",
+          "不可",
+          "UQ(Prefecture,EffectiveFrom)",
+          "発効日"
+         ],
+         [
+          "Prefecture",
+          "NVARCHAR(10)",
+          "不可",
+          "UQ(Prefecture,EffectiveFrom)",
+          "都道府県 (最低賃金の判定に使う。海外は NULL)"
+         ],
+         [
+          "Source",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "出典"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Settings (規程・制度値の設定) — エンティティ Setting"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Key",
+          "NVARCHAR(60)",
+          "可",
+          "PK",
+          "キー"
+         ],
+         [
+          "Description",
+          "NVARCHAR(300)",
+          "不可",
+          "",
+          "説明"
+         ],
+         [
+          "Group",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "区分"
+         ],
+         [
+          "Value",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "値"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "Counters (採番カウンター) — エンティティ Counter"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Key",
+          "NVARCHAR(40)",
+          "可",
+          "PK",
+          "キー"
+         ],
+         [
+          "Value",
+          "INT",
+          "不可",
+          "",
+          "値"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "ConsiderationRequests (受入の検討依頼) — エンティティ ConsiderationRequest"
+      },
+      {
+       "p": "合う受入ポストが無い応募について、人事が受入部署へ送る検討依頼。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (NO ACTION) / IX(ApplicationId,DepartmentId)",
+          "申請"
+         ],
+         [
+          "DepartmentId",
+          "INT",
+          "不可",
+          "FK→Departments (NO ACTION) / IX / IX(ApplicationId,DepartmentId)",
+          "部署"
+         ],
+         [
+          "DueDate",
+          "DATE",
+          "不可",
+          "",
+          "期限"
+         ],
+         [
+          "Message",
+          "NVARCHAR(4000)",
+          "不可",
+          "",
+          "依頼文"
+         ],
+         [
+          "RequestedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "申出・依頼日時"
+         ],
+         [
+          "RequestedById",
+          "INT",
+          "不可",
+          "FK→Accounts (NO ACTION) / IX",
+          "申出・依頼者"
+         ],
+         [
+          "RespondedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "回答日時"
+         ],
+         [
+          "RespondedById",
+          "INT",
+          "可",
+          "FK→Accounts (NO ACTION) / IX",
+          "回答者"
+         ],
+         [
+          "Response",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "回答内容"
+         ],
+         [
+          "Status",
+          "INT",
+          "不可",
+          "",
+          "状態 (列挙 ConsiderationStatus)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "DeptInterests (受入部署の受入意向) — エンティティ DeptInterest"
+      },
+      {
+       "p": "受入部署が、自部署のポストに合う応募者について人事へ伝えた受入の意向。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・索引",
+         "説明"
+        ],
+        "widths": [
+         "34mm",
+         "29mm",
+         "14mm",
+         "42mm",
+         "61mm"
+        ],
+        "rows": [
+         [
+          "Id",
+          "INT",
+          "不可",
+          "PK IDENTITY",
+          "主キー"
+         ],
+         [
+          "AccountId",
+          "INT",
+          "不可",
+          "FK→Accounts (NO ACTION) / IX",
+          "アカウント"
+         ],
+         [
+          "ApplicationId",
+          "INT",
+          "不可",
+          "FK→Applications (NO ACTION) / IX(ApplicationId,DepartmentId)",
+          "申請"
+         ],
+         [
+          "Comment",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "所見・コメント"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "作成日時"
+         ],
+         [
+          "DepartmentId",
+          "INT",
+          "不可",
+          "FK→Departments (NO ACTION) / IX / IX(ApplicationId,DepartmentId)",
+          "部署"
+         ],
+         [
+          "PostId",
+          "INT",
+          "可",
+          "FK→Posts (NO ACTION) / IX",
+          "受入ポスト"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ER の関係 (外部キー)",
+     "break": true,
+     "blocks": [
+      {
+       "p": "EF Core のモデルから抽出した外部キーの一覧である。「NO ACTION」は EF の DeleteBehavior.NoAction または任意の参照の既定 (ClientSetNull) で、DB 上は参照中の親を削除できない。"
+      },
+      {
+       "table": {
+        "head": [
+         "参照先 (親)",
+         "参照元の列 (子)",
+         "削除時"
+        ],
+        "widths": [
+         "50mm",
+         "90mm",
+         "40mm"
+        ],
+        "rows": [
+         [
+          "Accounts",
+          "Applications.ApplicantAccountId",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "Applications.HrOwnerId",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "ChatMessages.SenderId",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "ChatParticipants.AccountId",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "ConsiderationRequests.RequestedById",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "ConsiderationRequests.RespondedById",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "DeptInterests.AccountId",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "DeptReviews.ApproverId",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "DeptReviews.ReviewerId",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "Explanations.RecordedById",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "FieldAccountSettings.AccountId",
+          "CASCADE"
+         ],
+         [
+          "Accounts",
+          "PageAccountSettings.AccountId",
+          "CASCADE"
+         ],
+         [
+          "Accounts",
+          "Renegotiations.RequestedById",
+          "NO ACTION"
+         ],
+         [
+          "Accounts",
+          "StatusHistories.ActorId",
+          "NO ACTION"
+         ],
+         [
+          "Applications",
+          "ChatThreads.ApplicationId",
+          "NO ACTION"
+         ],
+         [
+          "Applications",
+          "Conditions.ApplicationId",
+          "CASCADE"
+         ],
+         [
+          "Applications",
+          "ConsiderationRequests.ApplicationId",
+          "NO ACTION"
+         ],
+         [
+          "Applications",
+          "Deadlines.ApplicationId",
+          "CASCADE"
+         ],
+         [
+          "Applications",
+          "DeptInterests.ApplicationId",
+          "NO ACTION"
+         ],
+         [
+          "Applications",
+          "DeptReviews.ApplicationId",
+          "CASCADE"
+         ],
+         [
+          "Applications",
+          "Documents.ApplicationId",
+          "CASCADE"
+         ],
+         [
+          "Applications",
+          "FieldValues.ApplicationId",
+          "CASCADE"
+         ],
+         [
+          "Applications",
+          "Memoranda.ApplicationId",
+          "CASCADE"
+         ],
+         [
+          "Applications",
+          "Renegotiations.ApplicationId",
+          "CASCADE"
+         ],
+         [
+          "ChatThreads",
+          "ChatParticipants.ThreadId",
+          "CASCADE"
+         ],
+         [
+          "Conditions",
+          "Memoranda.ConditionSetId",
+          "NO ACTION"
+         ],
+         [
+          "Conditions",
+          "WageItems.ConditionSetId",
+          "CASCADE"
+         ],
+         [
+          "Departments",
+          "Accounts.DepartmentId",
+          "NO ACTION"
+         ],
+         [
+          "Departments",
+          "Applications.AssignedDepartmentId",
+          "NO ACTION"
+         ],
+         [
+          "Departments",
+          "Conditions.DepartmentId",
+          "NO ACTION"
+         ],
+         [
+          "Departments",
+          "ConsiderationRequests.DepartmentId",
+          "NO ACTION"
+         ],
+         [
+          "Departments",
+          "Departments.ParentId",
+          "NO ACTION"
+         ],
+         [
+          "Departments",
+          "DeptInterests.DepartmentId",
+          "NO ACTION"
+         ],
+         [
+          "Departments",
+          "DeptReviews.DepartmentId",
+          "NO ACTION"
+         ],
+         [
+          "Departments",
+          "Employees.DepartmentId",
+          "NO ACTION"
+         ],
+         [
+          "Departments",
+          "Posts.DepartmentId",
+          "CASCADE"
+         ],
+         [
+          "Employees",
+          "Accounts.EmployeeId",
+          "NO ACTION"
+         ],
+         [
+          "Employees",
+          "Applications.EmployeeId",
+          "NO ACTION"
+         ],
+         [
+          "Fields",
+          "FieldAccountSettings.FieldDefinitionId",
+          "CASCADE"
+         ],
+         [
+          "Fields",
+          "FieldValues.FieldDefinitionId",
+          "NO ACTION"
+         ],
+         [
+          "GenericPages",
+          "Fields.GenericPageId",
+          "NO ACTION"
+         ],
+         [
+          "GenericPages",
+          "PageAccountSettings.GenericPageId",
+          "CASCADE"
+         ],
+         [
+          "Locations",
+          "Conditions.LocationId",
+          "NO ACTION"
+         ],
+         [
+          "Locations",
+          "Departments.LocationId",
+          "NO ACTION"
+         ],
+         [
+          "Locations",
+          "Employees.LocationId",
+          "NO ACTION"
+         ],
+         [
+          "Locations",
+          "Posts.LocationId",
+          "NO ACTION"
+         ],
+         [
+          "Memoranda",
+          "MemorandumClauses.MemorandumId",
+          "CASCADE"
+         ],
+         [
+          "Posts",
+          "Applications.FirstPostId",
+          "NO ACTION"
+         ],
+         [
+          "Posts",
+          "Applications.SecondPostId",
+          "NO ACTION"
+         ],
+         [
+          "Posts",
+          "DeptInterests.PostId",
+          "NO ACTION"
+         ],
+         [
+          "WebhookEndpoints",
+          "WebhookDeliveries.EndpointId",
+          "CASCADE"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "列挙型の値",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列挙型",
+         "値"
+        ],
+        "widths": [
+         "40mm",
+         "140mm"
+        ],
+        "rows": [
+         [
+          "AccountRole",
+          "1 Applicant 応募者 / 2 Dept 受入部署 / 3 Hr 人事担当 / 4 HrAdmin 人事管理者"
+         ],
+         [
+          "AppStatus",
+          "0 Draft 下書き / 20 DeptReview 部署審査中 / 25 DeptApproval 部署長承認待ち / 30 HrCheck 人事確認中 / 40 MemoPreparing 覚書作成中 / 45 MemoConfirming 本人確認中 / 47 MemoDisputed 相違の申出あり / 50 MemoAgreed 覚書合意済 / 60 DocsIssued 書類発行済 / 70 Contracted 契約締結済 / 80 Renegotiating 再交渉中 / 90 Rejected 見送り / 95 Withdrawn 取下げ"
+         ],
+         [
+          "FieldAccess",
+          "0 Hidden 非表示 / 1 Masked 伏字 / 2 Read 閲覧 / 3 Edit 編集"
+         ],
+         [
+          "FieldType",
+          "1 Text / 2 TextArea / 3 Select / 4 Radio / 5 Checkbox / 6 MultiSelect / 7 Date / 8 Number / 9 Email / 10 Tel / 11 Consent"
+         ],
+         [
+          "FormPage",
+          "1 Application 申請ページ / 2 General 汎用ページ"
+         ],
+         [
+          "ReviewDecision / ReviewStatus",
+          "1 受入可 / 2 条件付き受入 / 3 受入不可 ／ 0 下書き / 1 提出 / 2 承認 / 3 差戻し"
+         ],
+         [
+          "ConditionOrigin / ConditionStatus",
+          "1 部署提案 / 2 人事作成 / 3 再交渉 ／ 0 下書き / 1 確定 / 2 合意 / 3 置換済み"
+         ],
+         [
+          "CheckResult / CheckCategory",
+          "1 Ok / 2 Warn / 3 Ng / 4 Manual (要確認) / 5 NotApplicable (対象外) ／ 1 Law 法令 / 2 Policy 規程"
+         ],
+         [
+          "MemoStatus / DocStatus",
+          "0 下書き / 1 送付 / 2 合意 / 3 相違 / 4 置換済み ／ 1 発行 / 2 置換済み / 3 取消し"
+         ],
+         [
+          "DocType",
+          "1 再雇用決定通知書 / 2 労働条件通知書 兼 雇用契約書 / 3 覚書 / 4 待遇に関する説明書 / 5 無期転換ルールの特例に関する説明書 / 6 労働条件変更合意書"
+         ],
+         [
+          "RenegotiationStatus",
+          "0 Open / 1 Closed / 2 Cancelled"
+         ],
+         [
+          "DeadlineStage / DeadlineBase",
+          "1 部署審査 / 2 人事確認 / 3 覚書の本人確認 / 4 書類発行 / 5 契約締結 ／ 1 受付日 / 2 前工程 / 3 定年退職日"
+         ],
+         [
+          "MailStatus",
+          "0 Queued 送信待ち / 1 Sent 送信済 / 2 Failed 失敗"
+         ],
+         [
+          "AutomationKind / RecipientKind",
+          "1 期限前の催促 / 2 期限超過のエスカレーション / 3 状態変化の通知 ／ 1 工程の担当 / 2 応募者 / 3 人事 / 4 部署長"
+         ],
+         [
+          "WorkStyle / WageType",
+          "1 フルタイム / 2 短時間 / 3 隔日 ／ 1 月給 / 2 時給 / 3 日給"
+         ],
+         [
+          "DutySameness / SocialInsurance",
+          "1 同一 / 2 一部変更 / 3 変更 ／ 1 加入 / 2 加入しない"
+         ],
+         [
+          "ConsiderationStatus",
+          "0 回答待ち / 1 受入を検討する / 2 受入困難 / 3 人事が取下げ"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ファイル形式",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "形式",
+         "項目"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "110mm"
+        ],
+        "rows": [
+         [
+          "社員マスタ CSV (取込)",
+          "CSV (BOM 付き UTF-8 / Shift_JIS)",
+          "社員番号, 氏名, カナ, 生年月日, 入社日, 部署コード, 拠点コード, メールアドレス, 等級, 役職, 月額賃金 (テンプレートは /Hr/Employees?handler=Template)"
+         ],
+         [
+          "申請一覧 CSV (出力)",
+          "CSV",
+          "選択行または絞り込み結果。列はアカウントの項目別「出力可否」に従う"
+         ],
+         [
+          "締結済み契約 CSV",
+          "CSV",
+          "社員番号, 氏名, 申請番号, 状態, 契約開始, 契約終了, 部署コード, 拠点コード, 勤務形態, 週所定日数, 週所定時間, … (給与・社会保険の手続用)"
+         ],
+         [
+          "集計 CSV",
+          "CSV",
+          "/Hr/Reports?handler=Csv"
+         ],
+         [
+          "書類",
+          "HTML / DOCX",
+          "構造化本文 (title・right・heading・para・kv・table・note・sign) から HTML と DOCX を生成。DOCX は外部パッケージなしの最小構成"
+         ],
+         [
+          "メール (Pickup)",
+          ".eml",
+          "App_Data/mail/yyyyMMdd-HHmmss-fff-<識別子>.eml"
+         ],
+         [
+          "Webhook 本文",
+          "JSON",
+          "Workflow.PayloadAsync の申請情報 (要配慮個人情報・チャット本文は含めない)"
+         ],
+         [
+          "ログ",
+          "テキスト",
+          "launch.ps1 起動時の標準出力/エラー: logs/server-<日時>.log / .err.log"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "REST API (/api/v1)",
+     "blocks": [
+      {
+       "p": "ヘッダー X-Api-Key で認証する。キーは先頭 8 文字 (Prefix) で検索し、全体の SHA-256 を KeyHash と照合する (20 文字未満は 401)。成功時は LastUsedAt を更新する。レート制限はキーごとに 1 分 120 回。要配慮個人情報とチャット本文は返さない。"
+      },
+      {
+       "table": {
+        "head": [
+         "メソッド",
+         "パス",
+         "入力",
+         "出力"
+        ],
+        "widths": [
+         "16mm",
+         "42mm",
+         "52mm",
+         "70mm"
+        ],
+        "rows": [
+         [
+          "GET",
+          "/api/v1/applications",
+          "status (AppStatus 名)、updatedSince (日時)",
+          "{count, items[]} 下書きを除く申請 (最大 500 件、ID 順)"
+         ],
+         [
+          "GET",
+          "/api/v1/applications/{no}",
+          "申請番号",
+          "{application, history[{from, to, at}]}。無ければ 404"
+         ],
+         [
+          "GET",
+          "/api/v1/contracts",
+          "startFrom (日付)",
+          "{count, items[]} 契約締結済みの申請 (開始予定日順)"
+         ],
+         [
+          "POST",
+          "/api/v1/employees",
+          "JSON 配列 [{employeeNo, name, kana, birthDate, hireDate, departmentCode, locationCode, email, jobGrade, jobTitle, monthlySalary}]",
+          "{inserted, updated, accountsCreated, errors[]} (CSV 取込と同じ処理、招待対象は 180 日以内)"
+         ]
+        ]
+       }
+      },
+      {
+       "note": "認証失敗は 401 {error: \"API キーが必要です…\" / \"API キーが無効です。\"}。"
+      }
+     ]
+    },
+    {
+     "title": "Webhook",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "内容"
+        ],
+        "widths": [
+         "40mm",
+         "140mm"
+        ],
+        "rows": [
+         [
+          "イベント",
+          "application.submitted / application.rejected / application.withdrawn / conditions.agreed / contract.concluded / renegotiation.opened"
+         ],
+         [
+          "購読",
+          "宛先ごとの Events (カンマ区切り、* で全件)"
+         ],
+         [
+          "ヘッダー",
+          "X-Reemploy-Event (イベント名)、X-Reemploy-Delivery (配信 ID)、X-Reemploy-Signature (sha256=<HMAC-SHA256(Secret, 本文) の 16 進小文字>)"
+         ],
+         [
+          "再送",
+          "失敗時は 1, 4, 9, 16 分後に再送し、5 回で打ち切る。画面 S-35 から再送 (Retry) できる"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "外部サービス・その他",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "相手",
+         "方式",
+         "内容"
+        ],
+        "widths": [
+         "36mm",
+         "40mm",
+         "104mm"
+        ],
+        "rows": [
+         [
+          "Microsoft Entra ID",
+          "OpenID Connect (認可コード + PKCE)",
+          "コールバック /signin-oidc。初回はメールアドレス (email / preferred_username / upn) で有効なアカウントに紐付け、以後はオブジェクト ID (oid) で照合。役割・権限は本システムの設定を使う"
+         ],
+         [
+          "SMTP",
+          "SmtpTransport",
+          "Mail:Mode=Smtp のとき Host・Port・EnableSsl・User で送信"
+         ],
+         [
+          "メールのファイル出力",
+          "PickupDirectoryTransport",
+          "Mail:Mode=Pickup (既定) のとき App_Data/mail に .eml を出力"
+         ],
+         [
+          "LocalDB",
+          "sqllocaldb.exe",
+          "launch.ps1 / start.cmd / test.cmd がインスタンス Reemploy を作成・起動"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "コマンドライン・スクリプト",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "動作"
+        ],
+        "widths": [
+         "36mm",
+         "144mm"
+        ],
+        "rows": [
+         [
+          "launch.ps1",
+          "LocalDB を起動 (無ければ作成) → 起動済みならブラウザを開くだけ → ポート 5300 の使用を確認 → ASPNETCORE_ENVIRONMENT=Production で publish\\Reemploy.Web.exe を裏で起動 (ログを logs\\ へ) → 最大 3 分応答を待ってログイン画面を開く。失敗時はメッセージ表示"
+         ],
+         [
+          "start.cmd",
+          "LocalDB 起動後、dotnet run --project src\\Reemploy.Web --launch-profile http"
+         ],
+         [
+          "stop.cmd",
+          "taskkill /IM Reemploy.Web.exe /F"
+         ],
+         [
+          "test.cmd",
+          "LocalDB 起動後、dotnet test tests\\Reemploy.Tests"
+         ],
+         [
+          "reset-db.cmd",
+          "確認のうえ dotnet ef database drop --force で ReemployDb を削除 (次回起動でデモデータ付きで再作成)"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "状態遷移",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "現在の状態",
+         "遷移できる状態"
+        ],
+        "widths": [
+         "44mm",
+         "136mm"
+        ],
+        "rows": [
+         [
+          "Draft 下書き",
+          "DeptReview, Withdrawn"
+         ],
+         [
+          "DeptReview 部署審査中",
+          "DeptApproval, HrCheck, Withdrawn, Rejected"
+         ],
+         [
+          "DeptApproval 部署長承認待ち",
+          "HrCheck, DeptReview, Withdrawn"
+         ],
+         [
+          "HrCheck 人事確認中",
+          "MemoPreparing, DeptReview, Rejected, Withdrawn"
+         ],
+         [
+          "MemoPreparing 覚書作成中",
+          "MemoConfirming, HrCheck, Withdrawn"
+         ],
+         [
+          "MemoConfirming 本人確認中",
+          "MemoAgreed, MemoDisputed, MemoPreparing, Withdrawn"
+         ],
+         [
+          "MemoDisputed 相違の申出あり",
+          "MemoPreparing, HrCheck, Withdrawn"
+         ],
+         [
+          "MemoAgreed 覚書合意済",
+          "DocsIssued, Renegotiating, Withdrawn"
+         ],
+         [
+          "DocsIssued 書類発行済",
+          "Contracted, Renegotiating, Withdrawn"
+         ],
+         [
+          "Contracted 契約締結済",
+          "Renegotiating"
+         ],
+         [
+          "Renegotiating 再交渉中",
+          "HrCheck, MemoAgreed, DocsIssued, Contracted"
+         ],
+         [
+          "Rejected 見送り / Withdrawn 取下げ",
+          "(終了状態。遷移なし)"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "遷移は Workflow.Transitions で一元管理し、遷移のたびに StatusHistories に記録する。再交渉や差戻しからの戻り先判断のため直前の状態 (PreviousStatus) を保持する。"
+      }
+     ]
+    },
+    {
+     "title": "法令・規程チェック (23 項目)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "コード",
+         "項目",
+         "根拠",
+         "判定の要点"
+        ],
+        "widths": [
+         "12mm",
+         "40mm",
+         "52mm",
+         "76mm"
+        ],
+        "rows": [
+         [
+          "L01",
+          "65 歳までの継続雇用",
+          "高年齢者雇用安定法 9 条",
+          "開始時 65 歳以上は対象外。受入不可があり理由未記録なら NG、理由があれば要確認、別部署で受入決定なら OK"
+         ],
+         [
+          "L02",
+          "1 回の契約期間の上限",
+          "労働基準法 14 条",
+          "60 歳以上は Contract.MaxYears (既定 5 年) 以内、それ以外は 3 年。終了日が開始日より前は NG"
+         ],
+         [
+          "L03",
+          "更新の有無・判断基準・更新上限の明示",
+          "労基則 5 条 (2024-04 改正)",
+          "更新ありで基準未入力・上限ありで内容未入力は NG。前の版から上限を新設・変更して事前説明の記録が無ければ NG"
+         ],
+         [
+          "L04",
+          "就業場所の明示",
+          "労基則 5 条 1 項 1 号の 3",
+          "雇入れ直後と変更の範囲の両方が必要"
+         ],
+         [
+          "L05",
+          "業務の明示",
+          "同上",
+          "雇入れ直後と変更の範囲の両方が必要"
+         ],
+         [
+          "L06",
+          "無期転換ルール (第二種計画認定の特例)",
+          "有期雇用特別措置法 8 条・労働契約法 18 条",
+          "特例適用なのに会社が未認定なら NG。不適用で上限日までの通算が 5 年超なら警告"
+         ],
+         [
+          "L07",
+          "待遇差の説明を求められる旨の明示",
+          "パート・有期雇用労働法 14 条 (2026-10-01 施行の改正)",
+          "施行日 (Law.ExplanationRightFrom) 以降の契約で未明示なら NG"
+         ],
+         [
+          "L08",
+          "賃金項目ごとの待遇差の理由",
+          "同法 8 条・9 条",
+          "比較が無ければ警告。減額項目の性質・目的・理由が未記入なら NG。職務同一で減額かつ総合理由なしは警告"
+         ],
+         [
+          "L09",
+          "最低賃金",
+          "最低賃金法 4 条",
+          "時間額換算が就業場所の都道府県の最低賃金 (発効日で判定) 未満なら NG。契約期間中の改定で下回るなら警告。海外は対象外"
+         ],
+         [
+          "L10",
+          "社会保険・雇用保険の加入区分",
+          "健康保険法・厚生年金保険法・雇用保険法",
+          "週所定時間がフルタイムの 3/4 以上、または 20 時間以上かつ企業規模 51 人以上で社会保険加入。雇用保険は 20 時間以上。設定と食い違えば NG"
+         ],
+         [
+          "L11",
+          "社会保険の同日得喪",
+          "-",
+          "定年翌日開始でない場合は要確認、同日得喪を行わない設定は警告"
+         ],
+         [
+          "L12",
+          "年休の勤続年数の通算",
+          "労基法 39 条・昭和 63 基発 150 号",
+          "通算しない設定は NG"
+         ],
+         [
+          "L13",
+          "労働条件通知書の交付方法",
+          "労基則 5 条 4 項",
+          "電子交付の希望があれば OK、無ければ書面交付の要確認"
+         ],
+         [
+          "L14",
+          "海外拠点での就業",
+          "就業地の労働法令・個人情報保護法 28 条",
+          "海外拠点なら要確認"
+         ],
+         [
+          "L15",
+          "70 歳までの就業確保措置の記録",
+          "高年齢者雇用安定法 10 条の 2",
+          "65 歳超の雇用・更新の可能性があり措置の種類が未記録なら警告"
+         ],
+         [
+          "L16",
+          "要配慮個人情報の取扱い",
+          "個人情報保護法 20 条 2 項 等",
+          "要配慮項目の入力があり同意 (consent_sensitive) が無ければ NG"
+         ],
+         [
+          "L17",
+          "高年齢雇用継続給付の見込み",
+          "雇用保険法 61 条",
+          "再雇用後の月額が 60 歳時点の 75% 未満なら対象見込み (支給率上限 2025-04-01 以降到達は 10%、以前は 15%)"
+         ],
+         [
+          "L18",
+          "在職老齢年金の見込み",
+          "厚生年金保険法 46 条",
+          "支給停止見込み = max(0, (基本月額 + 総報酬月額相当額 − 650,000) / 2)"
+         ],
+         [
+          "P01",
+          "再雇用の上限年齢",
+          "再雇用規程",
+          "終了日が上限年齢 (既定 65) 到達後最初の 3/31 以内。70 歳まで許可の設定なら超過は警告、それ以上は NG"
+         ],
+         [
+          "P02",
+          "週所定労働日数の範囲",
+          "再雇用規程",
+          "Policy.MinDaysPerWeek〜MaxDaysPerWeek (既定 3〜5 日)"
+         ],
+         [
+          "P03",
+          "賃金水準 (定年前比)",
+          "再雇用規程",
+          "フルタイム換算月額 ÷ 定年前月額。45% 未満 NG、60% 未満 警告"
+         ],
+         [
+          "P04",
+          "受入部署の審査記録",
+          "再雇用規程",
+          "現在の受入部署の承認済み審査が無ければ NG、評価点未入力は警告"
+         ],
+         [
+          "P05",
+          "説明面談の記録",
+          "再雇用規程",
+          "記録を必須とする設定で、待遇差・労働条件の説明記録が無ければ警告"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "期限の自動設定",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "工程",
+         "既定ルール",
+         "担当 (送り先)"
+        ],
+        "widths": [
+         "40mm",
+         "90mm",
+         "50mm"
+        ],
+        "rows": [
+         [
+          "1 部署審査",
+          "受付日から 10 営業日",
+          "工程の担当 (受入部署)"
+         ],
+         [
+          "2 人事確認",
+          "前工程から 5 営業日",
+          "人事"
+         ],
+         [
+          "3 覚書の本人確認",
+          "前工程から 7 営業日",
+          "応募者"
+         ],
+         [
+          "4 書類発行",
+          "前工程から 3 営業日",
+          "人事"
+         ],
+         [
+          "5 契約締結 (書類受領)",
+          "定年退職日の 10 営業日前",
+          "応募者"
+         ]
+        ]
+       }
+      },
+      {
+       "ul": [
+        "営業日は土日・国民の祝日 (祝日法の規則で算出。春分・秋分は 1980〜2099 年の近似式)・会社休日 (Holidays) を除く。",
+        "工程 1〜4 を順に積み上げ、最後が上限 (契約締結の期限) を超える場合は、受付日から上限までの営業日を各工程の日数の比で配分し (最低 1 営業日)、Compressed を立てる。",
+        "期限が休日に当たる場合は直前の営業日に寄せる。再交渉などでは指定工程以降を組み直し、当初の期限 (OriginalDueDate) と理由を残す。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "マッチングの点数",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "要素",
+         "点数"
+        ],
+        "widths": [
+         "40mm",
+         "140mm"
+        ],
+        "rows": [
+         [
+          "希望ポスト",
+          "第 1 希望 40 点、第 2 希望 30 点 (希望ポストは点数に関係なく「合う」)"
+         ],
+         [
+          "勤務形態",
+          "希望どおり 25 点、違えば 0 点"
+         ],
+         [
+          "週の日数",
+          "一致 15 点、差 1 日 8 点、それ以外 0 点"
+         ],
+         [
+          "勤務地と転居",
+          "希望どおり 25 点、同じ都道府県 15 点、転居可で転居を伴う 10 点、未設定 10 点、希望ポストだが転居の希望と異なる 5 点。「現在の勤務地のみ」で異なる・転居不可で転居を伴う場合は点数に関係なく不一致 (HardFail)"
+         ],
+         [
+          "強み・経験",
+          "強みの選択肢とポストの文面の一致 1 件 15 点、経験の文言の一致 1 件 10 点 (上限 35 点)"
+         ],
+         [
+          "判定",
+          "合計 (上限 100 点) が Matching.Threshold (既定 60) 以上、または希望ポストなら「合う」。合うポストが無い応募者は人事だけに表示し、最も近いポストを示す"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "自動催促・通知",
+     "blocks": [
+      {
+       "ul": [
+        "AutomationWorker は起動 5 秒後から動き、Automation:ReminderIntervalMinutes (既定 60 分) ごとに AutomationRunner を、Automation:DispatchSeconds (既定 20 秒) ごとにメールと Webhook の送信を実行する。",
+        "既定の自動催促ルール: 部署審査 3 日前 (REMIND_DEPT)、人事確認 2 日前、覚書確認 3 日前、書類発行 1 日前、書類受領 3 日前、部署審査の期限超過を部署長へ、期限超過を人事担当へエスカレーション。同じ相手への再送は IntervalDays 以上あける。",
+        "メール既定文 (MailTemplates) は {{差込名}} を置換し、未定義の差込はそのまま残す。主なコード: INVITE, APPLY_INVITATION, APPLY_RECEIVED, DEPT_ASSIGNED, DEPT_APPROVAL_REQUEST, HR_CHECK_REQUEST, RETURNED, MEMO_SENT, MEMO_AGREED, MEMO_DISPUTED, DOCS_ISSUED, CONTRACTED, RENEGOTIATION, REMIND_DEPT, REMIND_HR, REMIND_APPLICANT, OVERDUE_ESCALATION, CONSIDER_REQUEST。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "権限 (項目単位のアクセス制御)",
+     "blocks": [
+      {
+       "ul": [
+        "画面の入口は役割で制御する (/Hr は Hr・HrAdmin、/Hr/Admin は HrAdmin、/Dept は Dept、/My と /Apply は Applicant、/Chat・/Documents・/Notifications は要ログイン)。",
+        "項目ごとの権限は、役割ごとの既定 (FieldDefinition.DefaultApplicant/DefaultDept/DefaultHr) を、アカウント個別の設定 (FieldAccountSettings) が上書きする。伏字は「●●●●●（入力あり・閲覧権限なし）」と表示する。",
+        "CSV 出力・データ連携の可否 (CanExport) と変更履歴の閲覧可否 (CanViewHistory) も項目 × アカウントで持つ。汎用ページはページ単位の表示設定 (PageAccountSettings) でも絞る。",
+        "申請単位では、受入部署は自部署に割り当てられた申請だけ、応募者は自分の申請だけを扱う。チャットは参加者だけが読める。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "監査ログ",
+     "blocks": [
+      {
+       "p": "AppDbContext.SaveChangesAsync で、追加・更新・削除されたエンティティ (AuditLog・Notification・MailLog・WebhookDelivery・Counter・ChatParticipant・ChatMessage・IntegrationRun を除く) の変更内容を JSON で記録する。PasswordHash・InviteTokenHash・KeyHash・Secret・AttachmentData・Html・BlocksJson・RowVersion は値を残さない。各行のハッシュは SHA-256(PrevHash|At|ActorId|ActorName|Action|Entity|EntityKey|ApplicationId|Changes) で、直前の行のハッシュを含めて連鎖させる。要配慮個人情報の閲覧なども明示的にログへ追加する。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能",
+   "sections": [
+    {
+     "title": "性能",
+     "blocks": [
+      {
+       "ul": [
+        "API の申請一覧は最大 500 件を返す。",
+        "申請詳細はタブごとに必要なデータだけを読む (ApplicationModel のコメント)。",
+        "性能の数値目標・測定結果はコードからは確認できない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "セキュリティ",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "観点",
+         "実装"
+        ],
+        "widths": [
+         "36mm",
+         "144mm"
+        ],
+        "rows": [
+         [
+          "認証",
+          "Cookie 認証 (reemploy.auth、HttpOnly、SameSite=Lax、スライディング有効期限 Security:SessionMinutes 既定 60 分)。要求ごとにアカウントの無効化・役割変更・パスワード変更を検査してログアウトさせる"
+         ],
+         [
+          "パスワード",
+          "PBKDF2-SHA256 210,000 回・ソルト付き。12 文字以上・英字と数字。5 回失敗で 15 分ロック。招待トークンは SHA-256 で保存し有効期限 14 日"
+         ],
+         [
+          "Entra ID",
+          "OIDC 認可コード + PKCE。シークレットは appsettings に書かず環境変数 EntraId__ClientSecret で渡す。AllowPasswordLogin=false でパスワードログインを停止 (?local=1 は管理者用)"
+         ],
+         [
+          "認可",
+          "フォルダー単位のポリシー + 申請・項目・チャット単位の検査"
+         ],
+         [
+          "CSRF",
+          "偽造防止トークン (ヘッダー X-CSRF-TOKEN にも対応)"
+         ],
+         [
+          "レート制限",
+          "ログイン送信 (IP ごと 5 分 20 回)、API (キーごと 1 分 120 回)。超過は 429"
+         ],
+         [
+          "HTTP ヘッダー",
+          "Content-Security-Policy (default-src 'self'; script-src 'self'; frame-ancestors 'none' 等)、Referrer-Policy、Permissions-Policy、X-Content-Type-Options 等。HTTPS リダイレクト・HSTS は Security:HttpsRedirect=true のときだけ"
+         ],
+         [
+          "API キー",
+          "先頭 8 文字と SHA-256 のみ保存"
+         ],
+         [
+          "CSV 出力",
+          "数式として解釈される値 (先頭が = + - @ 等) を無害化して出力する (単体テストで確認)"
+         ],
+         [
+          "Webhook",
+          "HMAC-SHA256 署名"
+         ],
+         [
+          "改ざん検知",
+          "監査ログのハッシュ連鎖、覚書・書類の内容ハッシュ、申請の RowVersion (同時更新検出)"
+         ],
+         [
+          "個人情報",
+          "要配慮個人情報 (IsSensitive) の閲覧を記録。API・Webhook には要配慮個人情報とチャット本文を含めない"
+         ],
+         [
+          "秘密情報の扱い",
+          "appsettings.json の SMTP パスワード・Entra シークレットは空欄。デモアカウントの共通パスワードは README にあるが本書には記載しない"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ログ・エラー処理",
+     "blocks": [
+      {
+       "ul": [
+        "業務エラー (WorkflowException) は AppPageModel.Run で画面上のメッセージとして表示する。",
+        "本番 (Development 以外) は /Error の例外ハンドラー、状態コードは /Error?code= に再実行。",
+        "ASP.NET Core のログ (既定 Information、Microsoft.AspNetCore と EF のコマンドは Warning)。launch.ps1 経由では logs\\ に標準出力・エラーを保存。",
+        "自動処理の例外はログに出して処理を続ける。メール・Webhook の送信結果は MailLogs・WebhookDeliveries に記録する。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "可用性・バックアップ",
+     "blocks": [
+      {
+       "ul": [
+        "単一プロセス・LocalDB を前提とする。監査ログの直列化は 1 プロセス内のみ。",
+        "書類の保存期限 (RetentionUntil) は Law.RetentionYears (既定 5 年) で設定する。",
+        "DB のバックアップ機能は持たない (確認できない)。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "appsettings.json",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "widths": [
+         "58mm",
+         "52mm",
+         "70mm"
+        ],
+        "rows": [
+         [
+          "ConnectionStrings:Reemploy",
+          "Server=(localdb)\\Reemploy; Database=ReemployDb; Trusted_Connection=True; TrustServerCertificate=True",
+          "接続文字列 (資格情報なし)"
+         ],
+         [
+          "Urls",
+          "http://localhost:5300",
+          "待ち受け URL"
+         ],
+         [
+          "Security:SessionMinutes",
+          "60",
+          "セッションの有効時間 (分)"
+         ],
+         [
+          "Security:LoginAttemptsPer5Minutes",
+          "20",
+          "ログイン送信の回数制限"
+         ],
+         [
+          "Security:HttpsRedirect",
+          "false",
+          "HTTPS リダイレクトと HSTS"
+         ],
+         [
+          "Demo:Seed",
+          "true",
+          "空の DB にデモデータを入れる (本番は false)"
+         ],
+         [
+          "Demo:ScreenshotMode",
+          "(未設定)",
+          "開発環境で /__shot を有効にする"
+         ],
+         [
+          "EntraId:Enabled / Instance / TenantId / ClientId",
+          "false / https://login.microsoftonline.com/ / 空 / 空",
+          "Entra ID 連携"
+         ],
+         [
+          "EntraId:ClientSecret",
+          "空 (環境変数で渡す)",
+          "シークレット"
+         ],
+         [
+          "EntraId:CallbackPath / AllowPasswordLogin",
+          "/signin-oidc / true",
+          "コールバックとパスワードログインの併用"
+         ],
+         [
+          "Automation:Enabled / ReminderIntervalMinutes / DispatchSeconds",
+          "true / 60 / 20",
+          "自動処理"
+         ],
+         [
+          "Mail:Mode / PickupDirectory",
+          "Pickup / App_Data/mail",
+          "メール送信方式"
+         ],
+         [
+          "Mail:Host / Port / EnableSsl / User / Password",
+          "空 / 587 / true / 空 / 空",
+          "SMTP (Mode=Smtp のとき)"
+         ],
+         [
+          "Logging:LogLevel",
+          "Default Information 等",
+          "ログレベル"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "規程・制度値 (Settings テーブル)",
+     "blocks": [
+      {
+       "p": "画面「規程・制度値」(S-46) で変更する。キー・既定値・説明は PolicySettings の定義による。"
+      },
+      {
+       "table": {
+        "head": [
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "widths": [
+         "58mm",
+         "40mm",
+         "82mm"
+        ],
+        "rows": [
+         [
+          "Company.Name / Representative / Address",
+          "サンプル値",
+          "書類・メールに表示する会社名・使用者名義・所在地"
+         ],
+         [
+          "Company.EmployeeCount",
+          "12000",
+          "常時使用する従業員数 (社会保険の企業規模要件)"
+         ],
+         [
+          "Company.SpecialMeasureCertified / CertNo",
+          "true / サンプル値",
+          "第二種計画認定の有無と認定番号"
+         ],
+         [
+          "Retirement.Age / Rule",
+          "60 / MonthEnd",
+          "定年年齢と定年退職日の決め方 (BirthdayEve / MonthEnd / FiscalYearEnd)"
+         ],
+         [
+          "Reemploy.MaxAge / AllowTo70 / ApplyOpenDaysBefore",
+          "65 / true / 180",
+          "再雇用の上限年齢、70 歳までの継続、応募受付開始 (定年日の何日前)"
+         ],
+         [
+          "Contract.MaxYears / DefaultTermMonths / FullTimeWeeklyHours",
+          "5 / 12 / 38.75",
+          "契約期間の上限・初回期間・正社員の週所定時間"
+         ],
+         [
+          "Policy.MinDaysPerWeek / MaxDaysPerWeek",
+          "3 / 5",
+          "週所定日数の範囲"
+         ],
+         [
+          "Policy.WageRatioWarnPercent / WageRatioMinPercent",
+          "60 / 45",
+          "賃金水準の警告・下限"
+         ],
+         [
+          "Policy.RequireExplanationRecord",
+          "true",
+          "説明面談の記録を必須とするか"
+         ],
+         [
+          "Law.ExplanationRightFrom",
+          "2026-10-01",
+          "待遇差の説明を求められる旨の明示が必要になる日"
+         ],
+         [
+          "Law.SocialInsuranceSizeThreshold / WeeklyHours",
+          "51 / 20",
+          "短時間労働者の社会保険適用要件"
+         ],
+         [
+          "Law.EmploymentInsuranceWeeklyHours",
+          "20",
+          "雇用保険の加入要件"
+         ],
+         [
+          "Law.BenefitRateNew / BenefitRateOld / BenefitThresholdPercent",
+          "10 / 15 / 75",
+          "高年齢雇用継続給付"
+         ],
+         [
+          "Law.PensionStopThreshold",
+          "650000",
+          "在職老齢年金の支給停止調整額"
+         ],
+         [
+          "Law.RetentionYears",
+          "5",
+          "雇入れ書類の保存年数"
+         ],
+         [
+          "Matching.Threshold / RequestDueDays",
+          "60 / 5",
+          "マッチングの合格点・検討依頼の回答期限 (営業日)"
+         ],
+         [
+          "App.BaseUrl / Mail.From",
+          "http://localhost:5300 / サンプル値",
+          "メール本文の URL・送信元"
+         ],
+         [
+          "Chat.MaxAttachmentMB",
+          "5",
+          "チャット添付の上限"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルドと配置",
+     "blocks": [
+      {
+       "code": "dotnet build Reemploy.slnx\ndotnet publish src/Reemploy.Web -c Release -o publish     # Release 版の更新 (README の手順)\ndotnet run --project src/Reemploy.Web --launch-profile http # 開発時 (start.cmd)"
+      },
+      {
+       "p": "起動はデスクトップのショートカット (launch.ps1) を使う。初回起動時に DB 作成・マイグレーション・マスタ/デモデータの投入を行う (最大 3 分待つ)。停止は stop.cmd。"
+      }
+     ]
+    },
+    {
+     "title": "運用",
+     "blocks": [
+      {
+       "ul": [
+        "本番では Demo:Seed=false とし、会社名・制度値を画面で設定する。",
+        "メールを実際に送るときは Mail:Mode=Smtp と SMTP 設定を行う (パスワードは設定ファイルの扱いに注意)。",
+        "DB を作り直すときは reset-db.cmd (データは全て消える)。",
+        "監査ログの改ざん検知は S-48 の「検証」で行う。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの種類と件数",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "種類",
+         "[Fact]",
+         "[Theory] (InlineData)",
+         "実行ケース"
+        ],
+        "widths": [
+         "38mm",
+         "70mm",
+         "16mm",
+         "30mm",
+         "26mm"
+        ],
+        "rows": [
+         [
+          "UnitTests.cs",
+          "単体 (営業日・年齢・定年退職日・期限の積上げと圧縮・入力検証・既定文の差込・CSV の数式無害化・Webhook 署名・DOCX・パスワード・項目権限)",
+          "14",
+          "1 (9)",
+          "23"
+         ],
+         [
+          "WorkflowTests.cs",
+          "ワークフロー結合 (DB 使用: 応募〜締結・提出後の変更不可・必須・受入不可理由・人事確認の完了条件・相違と新しい版・覚書の改ざん・チャット・再交渉・遷移表・監査ログ・自動催促・送信と再送・社員取込・法令チェック各種)",
+          "22",
+          "0",
+          "22"
+         ],
+         [
+          "MatchingTests.cs",
+          "マッチング・検討依頼",
+          "9",
+          "0",
+          "9"
+         ],
+         [
+          "WebTests.cs",
+          "Web (WebApplicationFactory: 役割ごとの画面権限・未ログイン・チャット・API キー・画面操作での覚書〜締結・部署長承認・ログアウト・伏字と閲覧記録・ロックアウト・マッチング画面・検討依頼)",
+          "14",
+          "0",
+          "14"
+         ],
+         [
+          "EntraTests.cs",
+          "Entra ID の紐付け",
+          "4",
+          "0",
+          "4"
+         ],
+         [
+          "SeedTests.cs",
+          "初期データ",
+          "3",
+          "0",
+          "3"
+         ],
+         [
+          "合計",
+          "",
+          "66",
+          "1 (9)",
+          "75"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "DB を使うテストは (localdb)\\Reemploy の ReemployDb_Test / ReemployDb_WebTest を毎回作り直す (TestDb.cs)。実行方法: test.cmd または dotnet test tests/Reemploy.Tests。件数はテストコードの属性から数えた (本書作成時にテストは実行していない)。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "blocks": [
+      {
+       "ul": [
+        "Entra ID 連携は実テナントでの連携テストを行っていない (README)。",
+        "監査ログのハッシュ連鎖の直列化は 1 プロセス内に限る (複数台構成は未対応)。",
+        "春分・秋分の日は近似式で算出するため、確定値とずれた場合は会社休日で補正する必要がある。",
+        "書類の締結は画面上の受領確認で行い、電子署名は無い。",
+        "既定ではメールは送信されず .eml ファイルに出力される。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "既知の課題",
+     "blocks": [
+      {
+       "ul": [
+        "src/Reemploy.Web/App_Data/mail に開発時の .eml (140 件) がソースフォルダー内に残っている。",
+        "Web・Core の csproj に版数 (Version) の指定が無い。",
+        "DB のバックアップ手順はリポジトリに無い。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "Reemploy.Core",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "widths": [
+         "58mm",
+         "14mm",
+         "108mm"
+        ],
+        "rows": [
+         [
+          "Domain/Entities.cs",
+          "753",
+          "41 エンティティ"
+         ],
+         [
+          "Domain/Enums.cs",
+          "113",
+          "25 列挙型"
+         ],
+         [
+          "Data/AppDbContext.cs",
+          "310",
+          "DbContext・モデル構成・監査ログ (ハッシュ連鎖)"
+         ],
+         [
+          "Data/Seeder.cs",
+          "427",
+          "マスタ・デモデータの投入"
+         ],
+         [
+          "Data/SeedMasters.cs",
+          "256",
+          "拠点・項目定義・汎用ページ・期限ルール・自動催促ルール・メール既定文の初期値"
+         ],
+         [
+          "Data/Migrations/*",
+          "-",
+          "Initial / Matching / EntraId とモデルスナップショット"
+         ],
+         [
+          "Services/Workflow.cs",
+          "985",
+          "申請のワークフロー全体 (状態遷移・審査・条件・チェック・覚書・書類・再交渉)"
+         ],
+         [
+          "Services/ComplianceEngine.cs",
+          "401",
+          "法令 18・規程 5 項目の判定"
+         ],
+         [
+          "Services/DeadlineService.cs",
+          "149",
+          "期限の自動設定と変更"
+         ],
+         [
+          "Services/BusinessCalendar.cs",
+          "101",
+          "営業日・祝日の計算"
+         ],
+         [
+          "Services/Matching.cs",
+          "300",
+          "応募内容とポストの照合、検討依頼の文面"
+         ],
+         [
+          "Services/Automation.cs",
+          "146",
+          "自動催促・エスカレーション・手動催促・未応募者案内"
+         ],
+         [
+          "Services/Notifier.cs",
+          "214",
+          "画面内通知・メール・Webhook の発行と送信 (Dispatcher)"
+         ],
+         [
+          "Services/Integration.cs",
+          "234",
+          "CSV の読み書き、社員取込、申請・契約の出力"
+         ],
+         [
+          "Services/FieldPolicy.cs",
+          "164",
+          "項目単位の権限と入力検証"
+         ],
+         [
+          "Services/ChatService.cs",
+          "165",
+          "チャット"
+         ],
+         [
+          "Services/Documents.cs",
+          "368",
+          "書類の構造化本文・HTML・DOCX・条件の差分"
+         ],
+         [
+          "Services/EntraSignIn.cs",
+          "73",
+          "Entra ID の利用者とアカウントの対応付け"
+         ],
+         [
+          "Services/Labels.cs",
+          "261",
+          "列挙型の表示名・日付の書式"
+         ],
+         [
+          "Services/Policy.cs",
+          "186",
+          "規程・制度値、年齢計算、パスワード、採番、金額丸め"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "Reemploy.Web",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "widths": [
+         "66mm",
+         "14mm",
+         "100mm"
+        ],
+        "rows": [
+         [
+          "Program.cs",
+          "129",
+          "サービス登録・認証・認可・レート制限・ミドルウェア・API・初期化"
+         ],
+         [
+          "Infrastructure/Infrastructure.cs",
+          "213",
+          "役割・操作者・CurrentUser・AppPageModel・セキュリティヘッダー・AutomationWorker・DbInitializer"
+         ],
+         [
+          "Infrastructure/EntraId.cs",
+          "103",
+          "Entra ID の設定と OIDC 登録、ログイン後の移動先"
+         ],
+         [
+          "Infrastructure/IntegrationApi.cs",
+          "76",
+          "REST API /api/v1"
+         ],
+         [
+          "Infrastructure/FormBinding.cs / Ui.cs",
+          "67 / 77",
+          "フォーム値の受け取り・画面用の補助"
+         ],
+         [
+          "Pages/Index, Error",
+          "86+29",
+          "制度案内・エラー"
+         ],
+         [
+          "Pages/Apply/*",
+          "142+119",
+          "応募フォーム"
+         ],
+         [
+          "Pages/Auth/*",
+          "約 320",
+          "ログイン・招待・パスワード変更・ログアウト・権限なし"
+         ],
+         [
+          "Pages/My/*",
+          "約 505",
+          "再雇用確認ページ・覚書・汎用ページ"
+         ],
+         [
+          "Pages/Dept/*",
+          "約 650",
+          "受入部署の一覧・審査・ポスト・マッチング"
+         ],
+         [
+          "Pages/Hr/*",
+          "約 2,200",
+          "ダッシュボード・一覧・詳細 (タブ部分ビュー 5)・マッチング・社員・自動化・集計"
+         ],
+         [
+          "Pages/Hr/Admin/*",
+          "約 1,160",
+          "項目・権限・期限・既定文・連携・規程・アカウント・監査"
+         ],
+         [
+          "Pages/Chat/*, Documents/*, Notifications/*",
+          "約 330",
+          "チャット・書類・通知"
+         ],
+         [
+          "Pages/Shared/*",
+          "約 270",
+          "レイアウト 2 種・項目入力部品・メッセージ"
+         ],
+         [
+          "wwwroot/css/site.css, js/site.js",
+          "469 / 246",
+          "スタイルとスクリプト"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "テスト",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "widths": [
+         "58mm",
+         "14mm",
+         "108mm"
+        ],
+        "rows": [
+         [
+          "tests/Reemploy.Tests/UnitTests.cs",
+          "210",
+          "単体テスト"
+         ],
+         [
+          "tests/Reemploy.Tests/WorkflowTests.cs",
+          "484",
+          "ワークフロー結合テスト"
+         ],
+         [
+          "tests/Reemploy.Tests/MatchingTests.cs",
+          "167",
+          "マッチング"
+         ],
+         [
+          "tests/Reemploy.Tests/WebTests.cs",
+          "363",
+          "Web テスト"
+         ],
+         [
+          "tests/Reemploy.Tests/EntraTests.cs",
+          "104",
+          "Entra ID"
+         ],
+         [
+          "tests/Reemploy.Tests/SeedTests.cs",
+          "55",
+          "初期データ"
+         ],
+         [
+          "tests/Reemploy.Tests/TestDb.cs",
+          "44",
+          "テスト用 DB の作成"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

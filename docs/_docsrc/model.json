@@ -1,0 +1,6601 @@
+{
+ "tables": {
+  "AcceptancePost": {
+   "table": "Posts",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DaysPerWeek",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DepartmentId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Description",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Headcount",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsOpen",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LocationId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RequiredSkills",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Title",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "WageMax",
+     "clr": "decimal",
+     "type": "decimal(14,2)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "WageMin",
+     "clr": "decimal",
+     "type": "decimal(14,2)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "WageType",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "WorkStyle",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"DepartmentId\"",
+     false
+    ],
+    [
+     "\"LocationId\"",
+     false
+    ]
+   ]
+  },
+  "Account": {
+   "table": "Accounts",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DepartmentId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DisplayName",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Email",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EmployeeId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EntraLinkedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EntraObjectId",
+     "clr": "string",
+     "type": "nvarchar(64)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FailedLoginCount",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "InviteExpiresAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "InviteTokenHash",
+     "clr": "string",
+     "type": "nvarchar(64)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsActive",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsDeptApprover",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LastLoginAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LockedUntil",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LoginId",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "MustChangePassword",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "PasswordHash",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Role",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"DepartmentId\"",
+     false
+    ],
+    [
+     "\"EmployeeId\"",
+     false
+    ],
+    [
+     "\"EntraObjectId\"",
+     true
+    ],
+    [
+     "\"LoginId\"",
+     true
+    ]
+   ]
+  },
+  "ApiKey": {
+   "table": "ApiKeys",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsActive",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "KeyHash",
+     "clr": "string",
+     "type": "nvarchar(64)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LastUsedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Prefix",
+     "clr": "string",
+     "type": "nvarchar(12)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"Prefix\"",
+     true
+    ]
+   ]
+  },
+  "AuditLog": {
+   "table": "AuditLogs",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "long",
+     "type": "bigint",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Action",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ActorId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ActorName",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "At",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Changes",
+     "clr": "string",
+     "type": "nvarchar(max)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Entity",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EntityKey",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Hash",
+     "clr": "string",
+     "type": "nvarchar(64)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Ip",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "PrevHash",
+     "clr": "string",
+     "type": "nvarchar(64)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicationId\"",
+     false
+    ],
+    [
+     "\"At\"",
+     false
+    ]
+   ]
+  },
+  "AutomationRule": {
+   "table": "AutomationRules",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Days",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IntervalDays",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsEnabled",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Kind",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LastRunAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "OnStatus",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Recipient",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SortOrder",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Stage",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "TemplateCode",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": []
+  },
+  "ChatMessage": {
+   "table": "ChatMessages",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AttachmentName",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "AttachmentType",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Body",
+     "clr": "string",
+     "type": "nvarchar(4000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SenderId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SentAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ThreadId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"SenderId\"",
+     false
+    ],
+    [
+     "\"ThreadId\"",
+     false
+    ]
+   ]
+  },
+  "ChatParticipant": {
+   "table": "ChatParticipants",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AccountId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "AddedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LastReadMessageId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ThreadId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"AccountId\"",
+     false
+    ],
+    [
+     "\"ThreadId\", \"AccountId\"",
+     true
+    ]
+   ]
+  },
+  "ChatThread": {
+   "table": "ChatThreads",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedById",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsClosed",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Title",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicationId\"",
+     false
+    ]
+   ]
+  },
+  "CompanyHoliday": {
+   "table": "Holidays",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Date",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"Date\"",
+     true
+    ]
+   ]
+  },
+  "ComplianceCheck": {
+   "table": "ComplianceChecks",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "AutoMessage",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "AutoResult",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Basis",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Category",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CheckedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CheckedById",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ConditionSetId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FinalResult",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ReviewerComment",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Round",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RuleCode",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Title",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicationId\", \"Round\"",
+     false
+    ]
+   ]
+  },
+  "ConditionSet": {
+   "table": "Conditions",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AgreedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Allowances",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "AnnualLeaveContinued",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "BaseWage",
+     "clr": "decimal",
+     "type": "decimal(14,2)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Bonus",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "BreakMinutes",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ChangeReason",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ContractEnd",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ContractStart",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedById",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DaysPerWeek",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DepartmentId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DutiesInitial",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DutiesScope",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DutySameness",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EmploymentInsurance",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EndTime",
+     "clr": "string",
+     "type": "nvarchar(5)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ExplanationRightNotified",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FixedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "HasRenewalCap",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Holidays",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LocationId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Origin",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "OtherTerms",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Over65Measure",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Overtime",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "PayDay",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "PensionMonthly",
+     "clr": "decimal?",
+     "type": "decimal(14,2)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Position",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Renewable",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RenewalCapDetail",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RenewalCapExplanation",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RenewalCriteria",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RetirementAllowance",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SameDayReacquisition",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SocialInsurance",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SpecialMeasureApplied",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "StartTime",
+     "clr": "string",
+     "type": "nvarchar(5)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "TreatmentDifferenceReason",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "UpdatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Version",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "WageType",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "WorkStyle",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "WorkplaceInitial",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "WorkplaceScope",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"DepartmentId\"",
+     false
+    ],
+    [
+     "\"LocationId\"",
+     false
+    ],
+    [
+     "\"ApplicationId\", \"Version\"",
+     true
+    ]
+   ]
+  },
+  "ConsiderationRequest": {
+   "table": "ConsiderationRequests",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DepartmentId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DueDate",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Message",
+     "clr": "string",
+     "type": "nvarchar(4000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RequestedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RequestedById",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RespondedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RespondedById",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Response",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"DepartmentId\"",
+     false
+    ],
+    [
+     "\"RequestedById\"",
+     false
+    ],
+    [
+     "\"RespondedById\"",
+     false
+    ],
+    [
+     "\"ApplicationId\", \"DepartmentId\"",
+     false
+    ]
+   ]
+  },
+  "Counter": {
+   "table": "Counters",
+   "cols": [
+    {
+     "col": "Key",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Value",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Key\""
+   ],
+   "idx": []
+  },
+  "Deadline": {
+   "table": "Deadlines",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "AutoSet",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ChangeReason",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ChangedById",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CompletedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Compressed",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DueDate",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LastRemindedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "OriginalDueDate",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RemindCount",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Stage",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicationId\", \"Stage\"",
+     true
+    ]
+   ]
+  },
+  "DeadlineRule": {
+   "table": "DeadlineRules",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Base",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "BusinessDays",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Days",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Responsible",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SortOrder",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Stage",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": []
+  },
+  "Department": {
+   "table": "Departments",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Code",
+     "clr": "string",
+     "type": "nvarchar(20)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsAccepting",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsActive",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LocationId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ParentId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SortOrder",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"Code\"",
+     true
+    ],
+    [
+     "\"LocationId\"",
+     false
+    ],
+    [
+     "\"ParentId\"",
+     false
+    ]
+   ]
+  },
+  "DeptInterest": {
+   "table": "DeptInterests",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AccountId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Comment",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DepartmentId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "PostId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"AccountId\"",
+     false
+    ],
+    [
+     "\"DepartmentId\"",
+     false
+    ],
+    [
+     "\"PostId\"",
+     false
+    ],
+    [
+     "\"ApplicationId\", \"DepartmentId\"",
+     false
+    ]
+   ]
+  },
+  "DeptReview": {
+   "table": "DeptReviews",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApprovedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApproverComment",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApproverId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Comment",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Decision",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DeclineReason",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DepartmentId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ReviewerId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Round",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ScoreFit",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ScoreMotivation",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ScoreSkill",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SubmittedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicationId\"",
+     false
+    ],
+    [
+     "\"ApproverId\"",
+     false
+    ],
+    [
+     "\"DepartmentId\"",
+     false
+    ],
+    [
+     "\"ReviewerId\"",
+     false
+    ]
+   ]
+  },
+  "Employee": {
+   "table": "Employees",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "BirthDate",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DepartmentId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Email",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EmployeeNo",
+     "clr": "string",
+     "type": "nvarchar(20)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "HireDate",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsActive",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "JobGrade",
+     "clr": "string",
+     "type": "nvarchar(20)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "JobTitle",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Kana",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "LocationId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "MonthlySalary",
+     "clr": "decimal",
+     "type": "decimal(14,2)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RetirementDate",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "UpdatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"DepartmentId\"",
+     false
+    ],
+    [
+     "\"EmployeeNo\"",
+     true
+    ],
+    [
+     "\"LocationId\"",
+     false
+    ]
+   ]
+  },
+  "ExplanationRecord": {
+   "table": "Explanations",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ConditionSetId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Content",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "HeldAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Kind",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Materials",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Method",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RecordedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RecordedById",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"RecordedById\"",
+     false
+    ]
+   ]
+  },
+  "FieldAccountSetting": {
+   "table": "FieldAccountSettings",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Access",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "AccountId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CanExport",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CanViewHistory",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FieldDefinitionId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Note",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"AccountId\"",
+     false
+    ],
+    [
+     "\"FieldDefinitionId\", \"AccountId\"",
+     true
+    ]
+   ]
+  },
+  "FieldDefinition": {
+   "table": "Fields",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AllowOtherText",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DefaultApplicant",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DefaultDept",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DefaultHr",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "GenericPageId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "HelpText",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsActive",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsSensitive",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Key",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Label",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "MaxLength",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "MaxValue",
+     "clr": "decimal?",
+     "type": "decimal(14,2)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "MinLength",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "MinValue",
+     "clr": "decimal?",
+     "type": "decimal(14,2)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Options",
+     "clr": "string",
+     "type": "nvarchar(4000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Page",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Pattern",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "PatternMessage",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Placeholder",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Required",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Section",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SortOrder",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Type",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"GenericPageId\"",
+     false
+    ],
+    [
+     "\"Key\"",
+     true
+    ]
+   ]
+  },
+  "FieldValue": {
+   "table": "FieldValues",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FieldDefinitionId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "UpdatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "UpdatedById",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Value",
+     "clr": "string",
+     "type": "nvarchar(max)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"FieldDefinitionId\"",
+     false
+    ],
+    [
+     "\"ApplicationId\", \"FieldDefinitionId\"",
+     true
+    ]
+   ]
+  },
+  "GenericPage": {
+   "table": "GenericPages",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Code",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Description",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FillerRole",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsActive",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ShowFromStatus",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SortOrder",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Title",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"Code\"",
+     true
+    ]
+   ]
+  },
+  "IntegrationRun": {
+   "table": "IntegrationRuns",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "At",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ById",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Errors",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Kind",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Rows",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Summary",
+     "clr": "string",
+     "type": "nvarchar(4000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": []
+  },
+  "IssuedDocument": {
+   "table": "Documents",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "BlocksJson",
+     "clr": "string",
+     "type": "nvarchar(max)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ConditionSetId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ContentHash",
+     "clr": "string",
+     "type": "nvarchar(64)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DocNo",
+     "clr": "string",
+     "type": "nvarchar(30)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DocType",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Html",
+     "clr": "string",
+     "type": "nvarchar(max)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IssuedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IssuedById",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ReceivedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RetentionUntil",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SupersededById",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Title",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicationId\"",
+     false
+    ],
+    [
+     "\"DocNo\"",
+     true
+    ]
+   ]
+  },
+  "Location": {
+   "table": "Locations",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Code",
+     "clr": "string",
+     "type": "nvarchar(20)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Country",
+     "clr": "string",
+     "type": "nvarchar(2)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsOverseas",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Prefecture",
+     "clr": "string",
+     "type": "nvarchar(10)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SortOrder",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"Code\"",
+     true
+    ]
+   ]
+  },
+  "MailLog": {
+   "table": "MailLogs",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AccountId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Body",
+     "clr": "string",
+     "type": "nvarchar(max)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Error",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SentAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Subject",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "TemplateCode",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "To",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Trigger",
+     "clr": "string",
+     "type": "nvarchar(20)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": []
+  },
+  "MailTemplate": {
+   "table": "MailTemplates",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Body",
+     "clr": "string",
+     "type": "nvarchar(4000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Code",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsActive",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Purpose",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Subject",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "UpdatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"Code\"",
+     true
+    ]
+   ]
+  },
+  "Memorandum": {
+   "table": "Memoranda",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ConditionSetId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ContentHash",
+     "clr": "string",
+     "type": "nvarchar(64)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedById",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DisputeComment",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Preface",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RespondIp",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RespondUserAgent",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RespondedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Revision",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SentAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicationId\"",
+     false
+    ],
+    [
+     "\"ConditionSetId\"",
+     false
+    ]
+   ]
+  },
+  "MemorandumClause": {
+   "table": "MemorandumClauses",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicantComment",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Confirmed",
+     "clr": "bool?",
+     "type": "bit",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Heading",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "MemorandumId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Order",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Text",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"MemorandumId\"",
+     false
+    ]
+   ]
+  },
+  "MinimumWage": {
+   "table": "MinimumWages",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Amount",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EffectiveFrom",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Prefecture",
+     "clr": "string",
+     "type": "nvarchar(10)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Source",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"Prefecture\", \"EffectiveFrom\"",
+     true
+    ]
+   ]
+  },
+  "Notification": {
+   "table": "Notifications",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AccountId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Body",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Link",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ReadAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Title",
+     "clr": "string",
+     "type": "nvarchar(200)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"AccountId\", \"ReadAt\"",
+     false
+    ]
+   ]
+  },
+  "PageAccountSetting": {
+   "table": "PageAccountSettings",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AccountId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "GenericPageId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Visible",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"AccountId\"",
+     false
+    ],
+    [
+     "\"GenericPageId\", \"AccountId\"",
+     true
+    ]
+   ]
+  },
+  "ReemployApplication": {
+   "table": "Applications",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicantAccountId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApplicationNo",
+     "clr": "string",
+     "type": "nvarchar(20)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "AssignedDepartmentId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ClosedReason",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CompletedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ElectronicDeliveryConsent",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ElectronicDeliveryConsentAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EmployeeId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FirstPostId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "HrOwnerId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "PlannedStartDate",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "PreviousStatus",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RetirementDate",
+     "clr": "DateOnly",
+     "type": "date",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SecondPostId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SubmittedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "UpdatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicantAccountId\"",
+     false
+    ],
+    [
+     "\"ApplicationNo\"",
+     true
+    ],
+    [
+     "\"AssignedDepartmentId\"",
+     false
+    ],
+    [
+     "\"EmployeeId\"",
+     false
+    ],
+    [
+     "\"FirstPostId\"",
+     false
+    ],
+    [
+     "\"HrOwnerId\"",
+     false
+    ],
+    [
+     "\"SecondPostId\"",
+     false
+    ],
+    [
+     "\"Status\"",
+     false
+    ]
+   ]
+  },
+  "Renegotiation": {
+   "table": "Renegotiations",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Category",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ClosedAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FromVersion",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "OpenedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Outcome",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Reason",
+     "clr": "string",
+     "type": "nvarchar(2000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "RequestedById",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ReturnStatus",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ToVersion",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ApplicationId\"",
+     false
+    ],
+    [
+     "\"RequestedById\"",
+     false
+    ]
+   ]
+  },
+  "Setting": {
+   "table": "Settings",
+   "cols": [
+    {
+     "col": "Key",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Description",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Group",
+     "clr": "string",
+     "type": "nvarchar(40)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Value",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Key\""
+   ],
+   "idx": []
+  },
+  "StatusHistory": {
+   "table": "StatusHistories",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "ActorId",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ApplicationId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "At",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Comment",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "FromStatus",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ToStatus",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ActorId\"",
+     false
+    ]
+   ]
+  },
+  "WageItem": {
+   "table": "WageItems",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "AfterAmount",
+     "clr": "decimal",
+     "type": "decimal(14,2)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "BeforeAmount",
+     "clr": "decimal",
+     "type": "decimal(14,2)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ConditionSetId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DifferenceReason",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Purpose",
+     "clr": "string",
+     "type": "nvarchar(300)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "SortOrder",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"ConditionSetId\"",
+     false
+    ]
+   ]
+  },
+  "WebhookDelivery": {
+   "table": "WebhookDeliveries",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "long",
+     "type": "bigint",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Attempts",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "CreatedAt",
+     "clr": "DateTime",
+     "type": "datetime2",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "DeliveredAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "EndpointId",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Error",
+     "clr": "string",
+     "type": "nvarchar(1000)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Event",
+     "clr": "string",
+     "type": "nvarchar(60)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "NextAttemptAt",
+     "clr": "DateTime?",
+     "type": "datetime2",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Payload",
+     "clr": "string",
+     "type": "nvarchar(max)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "ResponseCode",
+     "clr": "int?",
+     "type": "int",
+     "notnull": false,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Status",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": [
+    [
+     "\"EndpointId\"",
+     false
+    ]
+   ]
+  },
+  "WebhookEndpoint": {
+   "table": "WebhookEndpoints",
+   "cols": [
+    {
+     "col": "Id",
+     "clr": "int",
+     "type": "int",
+     "notnull": true,
+     "ident": true,
+     "default": null
+    },
+    {
+     "col": "Events",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "IsEnabled",
+     "clr": "bool",
+     "type": "bit",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Name",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Secret",
+     "clr": "string",
+     "type": "nvarchar(100)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    },
+    {
+     "col": "Url",
+     "clr": "string",
+     "type": "nvarchar(500)",
+     "notnull": true,
+     "ident": false,
+     "default": null
+    }
+   ],
+   "keys": [
+    "\"Id\""
+   ],
+   "idx": []
+  }
+ },
+ "fks": {
+  "AcceptancePost": [
+   [
+    "DepartmentId",
+    "Department",
+    "Cascade"
+   ],
+   [
+    "LocationId",
+    "Location",
+    "Restrict?"
+   ]
+  ],
+  "Account": [
+   [
+    "DepartmentId",
+    "Department",
+    "Restrict?"
+   ],
+   [
+    "EmployeeId",
+    "Employee",
+    "Restrict?"
+   ]
+  ],
+  "ChatMessage": [
+   [
+    "SenderId",
+    "Account",
+    "NoAction"
+   ]
+  ],
+  "ChatParticipant": [
+   [
+    "AccountId",
+    "Account",
+    "NoAction"
+   ],
+   [
+    "ThreadId",
+    "ChatThread",
+    "Cascade"
+   ]
+  ],
+  "ChatThread": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "NoAction"
+   ]
+  ],
+  "ConditionSet": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "Cascade"
+   ],
+   [
+    "DepartmentId",
+    "Department",
+    "NoAction"
+   ],
+   [
+    "LocationId",
+    "Location",
+    "NoAction"
+   ]
+  ],
+  "ConsiderationRequest": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "NoAction"
+   ],
+   [
+    "DepartmentId",
+    "Department",
+    "NoAction"
+   ],
+   [
+    "RequestedById",
+    "Account",
+    "NoAction"
+   ],
+   [
+    "RespondedById",
+    "Account",
+    "NoAction"
+   ]
+  ],
+  "Deadline": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "Cascade"
+   ]
+  ],
+  "Department": [
+   [
+    "LocationId",
+    "Location",
+    "Restrict?"
+   ],
+   [
+    "ParentId",
+    "Department",
+    "NoAction"
+   ]
+  ],
+  "DeptInterest": [
+   [
+    "AccountId",
+    "Account",
+    "NoAction"
+   ],
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "NoAction"
+   ],
+   [
+    "DepartmentId",
+    "Department",
+    "NoAction"
+   ],
+   [
+    "PostId",
+    "AcceptancePost",
+    "NoAction"
+   ]
+  ],
+  "DeptReview": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "Cascade"
+   ],
+   [
+    "ApproverId",
+    "Account",
+    "NoAction"
+   ],
+   [
+    "DepartmentId",
+    "Department",
+    "NoAction"
+   ],
+   [
+    "ReviewerId",
+    "Account",
+    "NoAction"
+   ]
+  ],
+  "Employee": [
+   [
+    "DepartmentId",
+    "Department",
+    "Restrict?"
+   ],
+   [
+    "LocationId",
+    "Location",
+    "Restrict?"
+   ]
+  ],
+  "ExplanationRecord": [
+   [
+    "RecordedById",
+    "Account",
+    "NoAction"
+   ]
+  ],
+  "FieldAccountSetting": [
+   [
+    "AccountId",
+    "Account",
+    "Cascade"
+   ],
+   [
+    "FieldDefinitionId",
+    "FieldDefinition",
+    "Cascade"
+   ]
+  ],
+  "FieldDefinition": [
+   [
+    "GenericPageId",
+    "GenericPage",
+    "NoAction"
+   ]
+  ],
+  "FieldValue": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "Cascade"
+   ],
+   [
+    "FieldDefinitionId",
+    "FieldDefinition",
+    "NoAction"
+   ]
+  ],
+  "IssuedDocument": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "Cascade"
+   ]
+  ],
+  "Memorandum": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "Cascade"
+   ],
+   [
+    "ConditionSetId",
+    "ConditionSet",
+    "NoAction"
+   ]
+  ],
+  "MemorandumClause": [
+   [
+    "MemorandumId",
+    "Memorandum",
+    "Cascade"
+   ]
+  ],
+  "PageAccountSetting": [
+   [
+    "AccountId",
+    "Account",
+    "Cascade"
+   ],
+   [
+    "GenericPageId",
+    "GenericPage",
+    "Cascade"
+   ]
+  ],
+  "ReemployApplication": [
+   [
+    "ApplicantAccountId",
+    "Account",
+    "NoAction"
+   ],
+   [
+    "AssignedDepartmentId",
+    "Department",
+    "NoAction"
+   ],
+   [
+    "EmployeeId",
+    "Employee",
+    "NoAction"
+   ],
+   [
+    "FirstPostId",
+    "AcceptancePost",
+    "NoAction"
+   ],
+   [
+    "HrOwnerId",
+    "Account",
+    "NoAction"
+   ],
+   [
+    "SecondPostId",
+    "AcceptancePost",
+    "NoAction"
+   ]
+  ],
+  "Renegotiation": [
+   [
+    "ApplicationId",
+    "ReemployApplication",
+    "Cascade"
+   ],
+   [
+    "RequestedById",
+    "Account",
+    "NoAction"
+   ]
+  ],
+  "StatusHistory": [
+   [
+    "ActorId",
+    "Account",
+    "NoAction"
+   ]
+  ],
+  "WageItem": [
+   [
+    "ConditionSetId",
+    "ConditionSet",
+    "Cascade"
+   ]
+  ],
+  "WebhookDelivery": [
+   [
+    "EndpointId",
+    "WebhookEndpoint",
+    "Cascade"
+   ]
+  ]
+ },
+ "classes": {
+  "Location": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Code": [
+    "string",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "Prefecture": [
+    "string?",
+    "国内拠点の都道府県名（最低賃金の判定に使う）。海外拠点は null。"
+   ],
+   "Country": [
+    "string",
+    null
+   ],
+   "IsOverseas": [
+    "bool",
+    null
+   ],
+   "SortOrder": [
+    "int",
+    null
+   ]
+  },
+  "Department": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Code": [
+    "string",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "ParentId": [
+    "int?",
+    null
+   ],
+   "Parent": [
+    "Department?",
+    null
+   ],
+   "LocationId": [
+    "int?",
+    null
+   ],
+   "Location": [
+    "Location?",
+    null
+   ],
+   "IsAccepting": [
+    "bool",
+    "再雇用者の受入部署として選択できるか。"
+   ],
+   "IsActive": [
+    "bool",
+    null
+   ],
+   "SortOrder": [
+    "int",
+    null
+   ]
+  },
+  "Employee": {
+   "Id": [
+    "int",
+    null
+   ],
+   "EmployeeNo": [
+    "string",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "Kana": [
+    "string",
+    null
+   ],
+   "BirthDate": [
+    "DateOnly",
+    null
+   ],
+   "HireDate": [
+    "DateOnly",
+    null
+   ],
+   "DepartmentId": [
+    "int?",
+    null
+   ],
+   "Department": [
+    "Department?",
+    null
+   ],
+   "LocationId": [
+    "int?",
+    null
+   ],
+   "Location": [
+    "Location?",
+    null
+   ],
+   "Email": [
+    "string",
+    null
+   ],
+   "JobGrade": [
+    "string",
+    null
+   ],
+   "JobTitle": [
+    "string",
+    null
+   ],
+   "MonthlySalary": [
+    "decimal",
+    "定年到達前の月額賃金（基本給＋固定手当）。待遇差・給付見込みの比較に使う。"
+   ],
+   "RetirementDate": [
+    "DateOnly",
+    "定年退職日（規程に従い取込時に算出して保存）。"
+   ],
+   "IsActive": [
+    "bool",
+    null
+   ],
+   "UpdatedAt": [
+    "DateTime",
+    null
+   ]
+  },
+  "Account": {
+   "Id": [
+    "int",
+    null
+   ],
+   "LoginId": [
+    "string",
+    "ログイン ID（応募者は社員番号、職員はメールアドレスの @ 前など）。"
+   ],
+   "DisplayName": [
+    "string",
+    null
+   ],
+   "Email": [
+    "string",
+    null
+   ],
+   "PasswordHash": [
+    "string",
+    null
+   ],
+   "Role": [
+    "AccountRole",
+    null
+   ],
+   "DepartmentId": [
+    "int?",
+    null
+   ],
+   "Department": [
+    "Department?",
+    null
+   ],
+   "EmployeeId": [
+    "int?",
+    null
+   ],
+   "Employee": [
+    "Employee?",
+    null
+   ],
+   "IsDeptApprover": [
+    "bool",
+    "受入部署の承認者（部署長）か。"
+   ],
+   "IsActive": [
+    "bool",
+    null
+   ],
+   "MustChangePassword": [
+    "bool",
+    null
+   ],
+   "InviteTokenHash": [
+    "string?",
+    "招待リンク（初回パスワード設定）のトークンの SHA-256。"
+   ],
+   "InviteExpiresAt": [
+    "DateTime?",
+    null
+   ],
+   "FailedLoginCount": [
+    "int",
+    null
+   ],
+   "LockedUntil": [
+    "DateTime?",
+    null
+   ],
+   "LastLoginAt": [
+    "DateTime?",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "EntraObjectId": [
+    "string?",
+    "Microsoft Entra ID のユーザーのオブジェクト ID（oid）。初回サインイン時にメールアドレスで照合して紐付ける。"
+   ],
+   "EntraLinkedAt": [
+    "DateTime?",
+    null
+   ]
+  },
+  "AcceptancePost": {
+   "Id": [
+    "int",
+    null
+   ],
+   "DepartmentId": [
+    "int",
+    null
+   ],
+   "Department": [
+    "Department?",
+    null
+   ],
+   "Title": [
+    "string",
+    null
+   ],
+   "Description": [
+    "string",
+    null
+   ],
+   "RequiredSkills": [
+    "string",
+    null
+   ],
+   "LocationId": [
+    "int?",
+    null
+   ],
+   "Location": [
+    "Location?",
+    null
+   ],
+   "WorkStyle": [
+    "WorkStyle",
+    null
+   ],
+   "DaysPerWeek": [
+    "int",
+    null
+   ],
+   "WageType": [
+    "WageType",
+    null
+   ],
+   "WageMin": [
+    "decimal",
+    null
+   ],
+   "WageMax": [
+    "decimal",
+    null
+   ],
+   "Headcount": [
+    "int",
+    null
+   ],
+   "IsOpen": [
+    "bool",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ]
+  },
+  "ReemployApplication": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationNo": [
+    "string",
+    null
+   ],
+   "EmployeeId": [
+    "int",
+    null
+   ],
+   "Employee": [
+    "Employee?",
+    null
+   ],
+   "ApplicantAccountId": [
+    "int",
+    null
+   ],
+   "ApplicantAccount": [
+    "Account?",
+    null
+   ],
+   "Status": [
+    "AppStatus",
+    null
+   ],
+   "FirstPostId": [
+    "int?",
+    null
+   ],
+   "FirstPost": [
+    "AcceptancePost?",
+    null
+   ],
+   "SecondPostId": [
+    "int?",
+    null
+   ],
+   "SecondPost": [
+    "AcceptancePost?",
+    null
+   ],
+   "AssignedDepartmentId": [
+    "int?",
+    "現在審査している受入部署。"
+   ],
+   "AssignedDepartment": [
+    "Department?",
+    null
+   ],
+   "HrOwnerId": [
+    "int?",
+    "人事の担当者。"
+   ],
+   "HrOwner": [
+    "Account?",
+    null
+   ],
+   "RetirementDate": [
+    "DateOnly",
+    null
+   ],
+   "PlannedStartDate": [
+    "DateOnly",
+    "再雇用の開始予定日（定年退職日の翌日）。"
+   ],
+   "SubmittedAt": [
+    "DateTime?",
+    null
+   ],
+   "CompletedAt": [
+    "DateTime?",
+    null
+   ],
+   "ElectronicDeliveryConsent": [
+    "bool",
+    null
+   ],
+   "ElectronicDeliveryConsentAt": [
+    "DateTime?",
+    null
+   ],
+   "ClosedReason": [
+    "string?",
+    null
+   ],
+   "PreviousStatus": [
+    "AppStatus?",
+    "直前の状態（再交渉や差戻しから戻る先の判断用）。"
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "UpdatedAt": [
+    "DateTime",
+    null
+   ],
+   "RowVersion": [
+    "byte[]",
+    null
+   ],
+   "FieldValues": [
+    "List<FieldValue>",
+    null
+   ],
+   "Deadlines": [
+    "List<Deadline>",
+    null
+   ],
+   "Conditions": [
+    "List<ConditionSet>",
+    null
+   ]
+  },
+  "FieldDefinition": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Page": [
+    "FormPage",
+    null
+   ],
+   "GenericPageId": [
+    "int?",
+    null
+   ],
+   "GenericPage": [
+    "GenericPage?",
+    null
+   ],
+   "Key": [
+    "string",
+    null
+   ],
+   "Label": [
+    "string",
+    null
+   ],
+   "Type": [
+    "FieldType",
+    null
+   ],
+   "Options": [
+    "string",
+    "選択肢（改行区切り）。"
+   ],
+   "AllowOtherText": [
+    "bool",
+    "選択肢で「その他」を選んだときに自由記述を併記させるか。"
+   ],
+   "Required": [
+    "bool",
+    null
+   ],
+   "MinLength": [
+    "int?",
+    null
+   ],
+   "MaxLength": [
+    "int?",
+    null
+   ],
+   "MinValue": [
+    "decimal?",
+    null
+   ],
+   "MaxValue": [
+    "decimal?",
+    null
+   ],
+   "Pattern": [
+    "string?",
+    null
+   ],
+   "PatternMessage": [
+    "string?",
+    null
+   ],
+   "HelpText": [
+    "string",
+    null
+   ],
+   "Placeholder": [
+    "string",
+    null
+   ],
+   "Section": [
+    "string",
+    "申請ページのステップ（区分）名。"
+   ],
+   "SortOrder": [
+    "int",
+    null
+   ],
+   "IsSensitive": [
+    "bool",
+    "要配慮個人情報など（閲覧を監査ログに残す）。"
+   ],
+   "IsActive": [
+    "bool",
+    null
+   ],
+   "DefaultApplicant": [
+    "FieldAccess",
+    null
+   ],
+   "DefaultDept": [
+    "FieldAccess",
+    null
+   ],
+   "DefaultHr": [
+    "FieldAccess",
+    null
+   ]
+  },
+  "FieldAccountSetting": {
+   "Id": [
+    "int",
+    null
+   ],
+   "FieldDefinitionId": [
+    "int",
+    null
+   ],
+   "FieldDefinition": [
+    "FieldDefinition?",
+    null
+   ],
+   "AccountId": [
+    "int",
+    null
+   ],
+   "Account": [
+    "Account?",
+    null
+   ],
+   "Access": [
+    "FieldAccess",
+    null
+   ],
+   "CanExport": [
+    "bool",
+    "CSV 出力・データ連携に含めてよいか。"
+   ],
+   "CanViewHistory": [
+    "bool",
+    "この項目の変更履歴を閲覧できるか。"
+   ],
+   "Note": [
+    "string",
+    null
+   ]
+  },
+  "GenericPage": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Code": [
+    "string",
+    null
+   ],
+   "Title": [
+    "string",
+    null
+   ],
+   "Description": [
+    "string",
+    null
+   ],
+   "FillerRole": [
+    "AccountRole",
+    "入力する役割（応募者 / 受入部署 / 人事）。"
+   ],
+   "ShowFromStatus": [
+    "AppStatus",
+    "この状態以降に表示する。"
+   ],
+   "IsActive": [
+    "bool",
+    null
+   ],
+   "SortOrder": [
+    "int",
+    null
+   ],
+   "Fields": [
+    "List<FieldDefinition>",
+    null
+   ]
+  },
+  "PageAccountSetting": {
+   "Id": [
+    "int",
+    null
+   ],
+   "GenericPageId": [
+    "int",
+    null
+   ],
+   "GenericPage": [
+    "GenericPage?",
+    null
+   ],
+   "AccountId": [
+    "int",
+    null
+   ],
+   "Account": [
+    "Account?",
+    null
+   ],
+   "Visible": [
+    "bool",
+    null
+   ]
+  },
+  "FieldValue": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "FieldDefinitionId": [
+    "int",
+    null
+   ],
+   "FieldDefinition": [
+    "FieldDefinition?",
+    null
+   ],
+   "Value": [
+    "string",
+    null
+   ],
+   "UpdatedAt": [
+    "DateTime",
+    null
+   ],
+   "UpdatedById": [
+    "int?",
+    null
+   ]
+  },
+  "DeptReview": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "DepartmentId": [
+    "int",
+    null
+   ],
+   "Department": [
+    "Department?",
+    null
+   ],
+   "Round": [
+    "int",
+    null
+   ],
+   "ReviewerId": [
+    "int?",
+    null
+   ],
+   "Reviewer": [
+    "Account?",
+    null
+   ],
+   "Decision": [
+    "ReviewDecision?",
+    null
+   ],
+   "ScoreSkill": [
+    "int?",
+    null
+   ],
+   "ScoreMotivation": [
+    "int?",
+    null
+   ],
+   "ScoreFit": [
+    "int?",
+    null
+   ],
+   "Comment": [
+    "string",
+    null
+   ],
+   "DeclineReason": [
+    "string",
+    "見送りとする場合の理由（就業規則の解雇・退職事由への該当を記録）。"
+   ],
+   "Status": [
+    "ReviewStatus",
+    null
+   ],
+   "SubmittedAt": [
+    "DateTime?",
+    null
+   ],
+   "ApproverId": [
+    "int?",
+    null
+   ],
+   "Approver": [
+    "Account?",
+    null
+   ],
+   "ApprovedAt": [
+    "DateTime?",
+    null
+   ],
+   "ApproverComment": [
+    "string",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ]
+  },
+  "ConditionSet": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "Version": [
+    "int",
+    null
+   ],
+   "Origin": [
+    "ConditionOrigin",
+    null
+   ],
+   "Status": [
+    "ConditionStatus",
+    null
+   ],
+   "ChangeReason": [
+    "string",
+    null
+   ],
+   "WorkStyle": [
+    "WorkStyle",
+    null
+   ],
+   "ContractStart": [
+    "DateOnly",
+    null
+   ],
+   "ContractEnd": [
+    "DateOnly",
+    null
+   ],
+   "Renewable": [
+    "bool",
+    null
+   ],
+   "RenewalCriteria": [
+    "string",
+    null
+   ],
+   "HasRenewalCap": [
+    "bool",
+    null
+   ],
+   "RenewalCapDetail": [
+    "string",
+    null
+   ],
+   "RenewalCapExplanation": [
+    "string",
+    "更新上限を新設・短縮した場合の事前説明（日時・方法）。"
+   ],
+   "DepartmentId": [
+    "int?",
+    null
+   ],
+   "Department": [
+    "Department?",
+    null
+   ],
+   "LocationId": [
+    "int?",
+    null
+   ],
+   "Location": [
+    "Location?",
+    null
+   ],
+   "WorkplaceInitial": [
+    "string",
+    null
+   ],
+   "WorkplaceScope": [
+    "string",
+    null
+   ],
+   "DutiesInitial": [
+    "string",
+    null
+   ],
+   "DutiesScope": [
+    "string",
+    null
+   ],
+   "Position": [
+    "string",
+    null
+   ],
+   "DutySameness": [
+    "DutySameness",
+    null
+   ],
+   "StartTime": [
+    "string",
+    null
+   ],
+   "EndTime": [
+    "string",
+    null
+   ],
+   "BreakMinutes": [
+    "int",
+    null
+   ],
+   "DaysPerWeek": [
+    "int",
+    null
+   ],
+   "Holidays": [
+    "string",
+    null
+   ],
+   "Overtime": [
+    "bool",
+    null
+   ],
+   "WageType": [
+    "WageType",
+    null
+   ],
+   "BaseWage": [
+    "decimal",
+    null
+   ],
+   "Allowances": [
+    "string",
+    null
+   ],
+   "Bonus": [
+    "string",
+    null
+   ],
+   "PayDay": [
+    "string",
+    null
+   ],
+   "RetirementAllowance": [
+    "string",
+    null
+   ],
+   "AnnualLeaveContinued": [
+    "bool",
+    "年次有給休暇の勤続年数を定年前から通算するか。"
+   ],
+   "SocialInsurance": [
+    "SocialInsurance",
+    null
+   ],
+   "EmploymentInsurance": [
+    "bool",
+    null
+   ],
+   "SameDayReacquisition": [
+    "bool",
+    null
+   ],
+   "SpecialMeasureApplied": [
+    "bool",
+    "第二種計画認定による無期転換特例を適用するか。"
+   ],
+   "ExplanationRightNotified": [
+    "bool",
+    "待遇差の説明を求めることができる旨を明示したか（2026-10-01 施行）。"
+   ],
+   "TreatmentDifferenceReason": [
+    "string",
+    null
+   ],
+   "Over65Measure": [
+    "string",
+    "70 歳までの就業確保措置の種類（65 歳超に及ぶ場合）。"
+   ],
+   "OtherTerms": [
+    "string",
+    null
+   ],
+   "PensionMonthly": [
+    "decimal?",
+    "試算用: 老齢厚生年金の基本月額（本人申告）。"
+   ],
+   "CreatedById": [
+    "int",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "UpdatedAt": [
+    "DateTime",
+    null
+   ],
+   "FixedAt": [
+    "DateTime?",
+    null
+   ],
+   "AgreedAt": [
+    "DateTime?",
+    null
+   ],
+   "WageItems": [
+    "List<WageItem>",
+    null
+   ]
+  },
+  "WageItem": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ConditionSetId": [
+    "int",
+    null
+   ],
+   "ConditionSet": [
+    "ConditionSet?",
+    null
+   ],
+   "SortOrder": [
+    "int",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "BeforeAmount": [
+    "decimal",
+    null
+   ],
+   "AfterAmount": [
+    "decimal",
+    null
+   ],
+   "Purpose": [
+    "string",
+    null
+   ],
+   "DifferenceReason": [
+    "string",
+    null
+   ]
+  },
+  "ExplanationRecord": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "ConditionSetId": [
+    "int?",
+    null
+   ],
+   "Kind": [
+    "string",
+    null
+   ],
+   "HeldAt": [
+    "DateTime",
+    null
+   ],
+   "Method": [
+    "string",
+    null
+   ],
+   "Materials": [
+    "string",
+    null
+   ],
+   "Content": [
+    "string",
+    null
+   ],
+   "RecordedById": [
+    "int",
+    null
+   ],
+   "RecordedBy": [
+    "Account?",
+    null
+   ],
+   "RecordedAt": [
+    "DateTime",
+    null
+   ]
+  },
+  "ComplianceCheck": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "ConditionSetId": [
+    "int",
+    null
+   ],
+   "Round": [
+    "int",
+    null
+   ],
+   "RuleCode": [
+    "string",
+    null
+   ],
+   "Category": [
+    "CheckCategory",
+    null
+   ],
+   "Title": [
+    "string",
+    null
+   ],
+   "Basis": [
+    "string",
+    null
+   ],
+   "AutoResult": [
+    "CheckResult",
+    null
+   ],
+   "AutoMessage": [
+    "string",
+    null
+   ],
+   "FinalResult": [
+    "CheckResult?",
+    "人事担当者の最終判断（自動判定を確認・上書き）。"
+   ],
+   "ReviewerComment": [
+    "string",
+    null
+   ],
+   "CheckedById": [
+    "int?",
+    null
+   ],
+   "CheckedAt": [
+    "DateTime?",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ]
+  },
+  "Memorandum": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "ConditionSetId": [
+    "int",
+    null
+   ],
+   "ConditionSet": [
+    "ConditionSet?",
+    null
+   ],
+   "Revision": [
+    "int",
+    null
+   ],
+   "Status": [
+    "MemoStatus",
+    null
+   ],
+   "Preface": [
+    "string",
+    null
+   ],
+   "SentAt": [
+    "DateTime?",
+    null
+   ],
+   "RespondedAt": [
+    "DateTime?",
+    null
+   ],
+   "RespondIp": [
+    "string?",
+    null
+   ],
+   "RespondUserAgent": [
+    "string?",
+    null
+   ],
+   "ContentHash": [
+    "string",
+    null
+   ],
+   "DisputeComment": [
+    "string",
+    null
+   ],
+   "CreatedById": [
+    "int",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "Clauses": [
+    "List<MemorandumClause>",
+    null
+   ]
+  },
+  "MemorandumClause": {
+   "Id": [
+    "int",
+    null
+   ],
+   "MemorandumId": [
+    "int",
+    null
+   ],
+   "Order": [
+    "int",
+    null
+   ],
+   "Heading": [
+    "string",
+    null
+   ],
+   "Text": [
+    "string",
+    null
+   ],
+   "Confirmed": [
+    "bool?",
+    null
+   ],
+   "ApplicantComment": [
+    "string",
+    null
+   ]
+  },
+  "IssuedDocument": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "ConditionSetId": [
+    "int",
+    null
+   ],
+   "DocType": [
+    "DocType",
+    null
+   ],
+   "DocNo": [
+    "string",
+    null
+   ],
+   "Title": [
+    "string",
+    null
+   ],
+   "Html": [
+    "string",
+    null
+   ],
+   "BlocksJson": [
+    "string",
+    "DOCX を作るための構造化本文（JSON）。"
+   ],
+   "ContentHash": [
+    "string",
+    null
+   ],
+   "Status": [
+    "DocStatus",
+    null
+   ],
+   "IssuedAt": [
+    "DateTime",
+    null
+   ],
+   "IssuedById": [
+    "int",
+    null
+   ],
+   "ReceivedAt": [
+    "DateTime?",
+    null
+   ],
+   "RetentionUntil": [
+    "DateOnly",
+    null
+   ],
+   "SupersededById": [
+    "int?",
+    null
+   ]
+  },
+  "Renegotiation": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "FromVersion": [
+    "int",
+    null
+   ],
+   "ToVersion": [
+    "int?",
+    null
+   ],
+   "Category": [
+    "string",
+    null
+   ],
+   "Reason": [
+    "string",
+    null
+   ],
+   "RequestedById": [
+    "int",
+    null
+   ],
+   "RequestedBy": [
+    "Account?",
+    null
+   ],
+   "Status": [
+    "RenegotiationStatus",
+    null
+   ],
+   "ReturnStatus": [
+    "AppStatus",
+    null
+   ],
+   "OpenedAt": [
+    "DateTime",
+    null
+   ],
+   "ClosedAt": [
+    "DateTime?",
+    null
+   ],
+   "Outcome": [
+    "string",
+    null
+   ]
+  },
+  "Deadline": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "Stage": [
+    "DeadlineStage",
+    null
+   ],
+   "DueDate": [
+    "DateOnly",
+    null
+   ],
+   "OriginalDueDate": [
+    "DateOnly",
+    null
+   ],
+   "AutoSet": [
+    "bool",
+    null
+   ],
+   "CompletedAt": [
+    "DateTime?",
+    null
+   ],
+   "ChangeReason": [
+    "string",
+    null
+   ],
+   "ChangedById": [
+    "int?",
+    null
+   ],
+   "LastRemindedAt": [
+    "DateTime?",
+    null
+   ],
+   "RemindCount": [
+    "int",
+    null
+   ],
+   "Compressed": [
+    "bool",
+    "定年日までの日程に収まらず圧縮した場合 true。"
+   ]
+  },
+  "DeadlineRule": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Stage": [
+    "DeadlineStage",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "Base": [
+    "DeadlineBase",
+    null
+   ],
+   "Days": [
+    "int",
+    "基準日からの日数（RetirementDate 基準は負数で「定年日の N 日前」）。"
+   ],
+   "BusinessDays": [
+    "bool",
+    null
+   ],
+   "Responsible": [
+    "RecipientKind",
+    null
+   ],
+   "SortOrder": [
+    "int",
+    null
+   ]
+  },
+  "CompanyHoliday": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Date": [
+    "DateOnly",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ]
+  },
+  "StatusHistory": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "FromStatus": [
+    "AppStatus?",
+    null
+   ],
+   "ToStatus": [
+    "AppStatus",
+    null
+   ],
+   "ActorId": [
+    "int?",
+    null
+   ],
+   "Actor": [
+    "Account?",
+    null
+   ],
+   "Comment": [
+    "string",
+    null
+   ],
+   "At": [
+    "DateTime",
+    null
+   ]
+  },
+  "AuditLog": {
+   "Id": [
+    "long",
+    null
+   ],
+   "At": [
+    "DateTime",
+    null
+   ],
+   "ActorId": [
+    "int?",
+    null
+   ],
+   "ActorName": [
+    "string",
+    null
+   ],
+   "Action": [
+    "string",
+    null
+   ],
+   "Entity": [
+    "string",
+    null
+   ],
+   "EntityKey": [
+    "string",
+    null
+   ],
+   "ApplicationId": [
+    "int?",
+    null
+   ],
+   "Changes": [
+    "string",
+    null
+   ],
+   "Ip": [
+    "string",
+    null
+   ],
+   "PrevHash": [
+    "string",
+    null
+   ],
+   "Hash": [
+    "string",
+    null
+   ]
+  },
+  "ChatThread": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "Title": [
+    "string",
+    null
+   ],
+   "CreatedById": [
+    "int",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "IsClosed": [
+    "bool",
+    null
+   ],
+   "Participants": [
+    "List<ChatParticipant>",
+    null
+   ]
+  },
+  "ChatParticipant": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ThreadId": [
+    "int",
+    null
+   ],
+   "Thread": [
+    "ChatThread?",
+    null
+   ],
+   "AccountId": [
+    "int",
+    null
+   ],
+   "Account": [
+    "Account?",
+    null
+   ],
+   "AddedAt": [
+    "DateTime",
+    null
+   ],
+   "LastReadMessageId": [
+    "int",
+    null
+   ]
+  },
+  "ChatMessage": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ThreadId": [
+    "int",
+    null
+   ],
+   "SenderId": [
+    "int",
+    null
+   ],
+   "Sender": [
+    "Account?",
+    null
+   ],
+   "Body": [
+    "string",
+    null
+   ],
+   "SentAt": [
+    "DateTime",
+    null
+   ],
+   "AttachmentName": [
+    "string?",
+    null
+   ],
+   "AttachmentType": [
+    "string?",
+    null
+   ],
+   "AttachmentData": [
+    "byte[]?",
+    null
+   ]
+  },
+  "Notification": {
+   "Id": [
+    "int",
+    null
+   ],
+   "AccountId": [
+    "int",
+    null
+   ],
+   "Title": [
+    "string",
+    null
+   ],
+   "Body": [
+    "string",
+    null
+   ],
+   "Link": [
+    "string",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "ReadAt": [
+    "DateTime?",
+    null
+   ]
+  },
+  "MailTemplate": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Code": [
+    "string",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "Subject": [
+    "string",
+    null
+   ],
+   "Body": [
+    "string",
+    null
+   ],
+   "Purpose": [
+    "string",
+    null
+   ],
+   "IsActive": [
+    "bool",
+    null
+   ],
+   "UpdatedAt": [
+    "DateTime",
+    null
+   ]
+  },
+  "MailLog": {
+   "Id": [
+    "int",
+    null
+   ],
+   "To": [
+    "string",
+    null
+   ],
+   "Subject": [
+    "string",
+    null
+   ],
+   "Body": [
+    "string",
+    null
+   ],
+   "TemplateCode": [
+    "string",
+    null
+   ],
+   "ApplicationId": [
+    "int?",
+    null
+   ],
+   "AccountId": [
+    "int?",
+    null
+   ],
+   "Status": [
+    "MailStatus",
+    null
+   ],
+   "Trigger": [
+    "string",
+    null
+   ],
+   "Error": [
+    "string",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "SentAt": [
+    "DateTime?",
+    null
+   ]
+  },
+  "AutomationRule": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "Kind": [
+    "AutomationKind",
+    null
+   ],
+   "Stage": [
+    "DeadlineStage?",
+    null
+   ],
+   "Days": [
+    "int",
+    "期限の何日前から催促するか（OverdueEscalation は超過後の日数）。"
+   ],
+   "IntervalDays": [
+    "int",
+    "同じ相手に再送するまでの間隔（日）。"
+   ],
+   "TemplateCode": [
+    "string",
+    null
+   ],
+   "Recipient": [
+    "RecipientKind",
+    null
+   ],
+   "OnStatus": [
+    "AppStatus?",
+    "StatusNotify の対象状態。"
+   ],
+   "IsEnabled": [
+    "bool",
+    null
+   ],
+   "LastRunAt": [
+    "DateTime?",
+    null
+   ],
+   "SortOrder": [
+    "int",
+    null
+   ]
+  },
+  "WebhookEndpoint": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "Url": [
+    "string",
+    null
+   ],
+   "Secret": [
+    "string",
+    null
+   ],
+   "Events": [
+    "string",
+    "購読するイベント（カンマ区切り、* で全件）。"
+   ],
+   "IsEnabled": [
+    "bool",
+    null
+   ]
+  },
+  "WebhookDelivery": {
+   "Id": [
+    "long",
+    null
+   ],
+   "EndpointId": [
+    "int",
+    null
+   ],
+   "Endpoint": [
+    "WebhookEndpoint?",
+    null
+   ],
+   "Event": [
+    "string",
+    null
+   ],
+   "Payload": [
+    "string",
+    null
+   ],
+   "Attempts": [
+    "int",
+    null
+   ],
+   "Status": [
+    "MailStatus",
+    null
+   ],
+   "ResponseCode": [
+    "int?",
+    null
+   ],
+   "Error": [
+    "string",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "NextAttemptAt": [
+    "DateTime?",
+    null
+   ],
+   "DeliveredAt": [
+    "DateTime?",
+    null
+   ]
+  },
+  "ApiKey": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Name": [
+    "string",
+    null
+   ],
+   "Prefix": [
+    "string",
+    null
+   ],
+   "KeyHash": [
+    "string",
+    null
+   ],
+   "IsActive": [
+    "bool",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ],
+   "LastUsedAt": [
+    "DateTime?",
+    null
+   ]
+  },
+  "IntegrationRun": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Kind": [
+    "string",
+    null
+   ],
+   "At": [
+    "DateTime",
+    null
+   ],
+   "ById": [
+    "int?",
+    null
+   ],
+   "Rows": [
+    "int",
+    null
+   ],
+   "Errors": [
+    "int",
+    null
+   ],
+   "Summary": [
+    "string",
+    null
+   ]
+  },
+  "MinimumWage": {
+   "Id": [
+    "int",
+    null
+   ],
+   "Prefecture": [
+    "string",
+    null
+   ],
+   "Amount": [
+    "int",
+    null
+   ],
+   "EffectiveFrom": [
+    "DateOnly",
+    null
+   ],
+   "Source": [
+    "string",
+    null
+   ]
+  },
+  "Setting": {
+   "Key": [
+    "string",
+    null
+   ],
+   "Value": [
+    "string",
+    null
+   ],
+   "Description": [
+    "string",
+    null
+   ],
+   "Group": [
+    "string",
+    null
+   ]
+  },
+  "Counter": {
+   "Key": [
+    "string",
+    null
+   ],
+   "Value": [
+    "int",
+    null
+   ]
+  },
+  "ConsiderationRequest": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "DepartmentId": [
+    "int",
+    null
+   ],
+   "Department": [
+    "Department?",
+    null
+   ],
+   "Message": [
+    "string",
+    null
+   ],
+   "DueDate": [
+    "DateOnly",
+    null
+   ],
+   "RequestedById": [
+    "int",
+    null
+   ],
+   "RequestedBy": [
+    "Account?",
+    null
+   ],
+   "RequestedAt": [
+    "DateTime",
+    null
+   ],
+   "Status": [
+    "ConsiderationStatus",
+    null
+   ],
+   "Response": [
+    "string",
+    null
+   ],
+   "RespondedById": [
+    "int?",
+    null
+   ],
+   "RespondedBy": [
+    "Account?",
+    null
+   ],
+   "RespondedAt": [
+    "DateTime?",
+    null
+   ]
+  },
+  "DeptInterest": {
+   "Id": [
+    "int",
+    null
+   ],
+   "ApplicationId": [
+    "int",
+    null
+   ],
+   "Application": [
+    "ReemployApplication?",
+    null
+   ],
+   "PostId": [
+    "int?",
+    null
+   ],
+   "Post": [
+    "AcceptancePost?",
+    null
+   ],
+   "DepartmentId": [
+    "int",
+    null
+   ],
+   "Department": [
+    "Department?",
+    null
+   ],
+   "AccountId": [
+    "int",
+    null
+   ],
+   "Account": [
+    "Account?",
+    null
+   ],
+   "Comment": [
+    "string",
+    null
+   ],
+   "CreatedAt": [
+    "DateTime",
+    null
+   ]
+  }
+ },
+ "classdoc": {
+  "Location": null,
+  "Department": null,
+  "Employee": "人事システム（HRIS）から取り込む社員マスタ。",
+  "Account": null,
+  "AcceptancePost": "受入部署が登録する受入ポスト（社内公募型の募集枠）。",
+  "ReemployApplication": null,
+  "FieldDefinition": "申請ページ・汎用ページの項目定義。必須・選択肢・入力制約・既定の権限を持つ。",
+  "FieldAccountSetting": "項目×アカウントの個別設定（役割の既定を上書きする）。",
+  "GenericPage": "確認事項の汎用ページ（例: 健康状態の確認、通勤経路、年金・給付の意向）。",
+  "PageAccountSetting": "汎用ページ×アカウントの表示設定。",
+  "FieldValue": null,
+  "DeptReview": null,
+  "ConditionSet": "勤務条件（版管理）。合意後の変更は必ず新しい版を作り、旧版は Superseded として残す。",
+  "WageItem": "賃金項目ごとの比較（定年前との比較・性質と目的・差の理由）。",
+  "ExplanationRecord": "説明・交渉の記録（待遇差の説明、更新上限の説明、条件交渉の経緯など）。",
+  "ComplianceCheck": null,
+  "Memorandum": null,
+  "MemorandumClause": null,
+  "IssuedDocument": null,
+  "Renegotiation": null,
+  "Deadline": null,
+  "DeadlineRule": null,
+  "CompanyHoliday": null,
+  "StatusHistory": null,
+  "AuditLog": "変更履歴（監査ログ）。直前の行のハッシュを含めて連鎖させ、改ざんを検出できるようにする。",
+  "ChatThread": null,
+  "ChatParticipant": null,
+  "ChatMessage": null,
+  "Notification": null,
+  "MailTemplate": null,
+  "MailLog": null,
+  "AutomationRule": null,
+  "WebhookEndpoint": null,
+  "WebhookDelivery": null,
+  "ApiKey": null,
+  "IntegrationRun": null,
+  "MinimumWage": null,
+  "Setting": null,
+  "Counter": null,
+  "ConsiderationRequest": "合う受入ポストが無い応募について、人事が受入部署へ送る検討依頼。",
+  "DeptInterest": "受入部署が、自部署のポストに合う応募者について人事へ伝えた受入の意向。"
+ }
+}
